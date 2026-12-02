@@ -21,66 +21,163 @@ This project implements a **Sales and Business Intelligence Data Warehouse** as 
 
 ## Architecture
 
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                         DATA WAREHOUSE ARCHITECTURE                      │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                          │
-│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐              │
-│  │   SOURCE     │───▶│    ETL       │───▶│   STAGING    │              │
-│  │   SYSTEMS    │    │  (Extract,   │    │   AREA       │              │
-│  │  (CRM, ERP,  │    │  Transform,  │    │  (Raw Data)  │              │
-│  │   Flat Files)│    │   Load)      │    │              │              │
-│  └──────────────┘    └──────────────┘    └──────┬───────┘              │
-│                                                  │                      │
-│                                                  ▼                      │
-│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐              │
-│  │  PRESENTATION│◀───│    DATA      │◀───│   DIMENSIONAL│              │
-│  │   LAYER      │    │  WAREHOUSE   │    │   MODELING   │              │
-│  │ (BI Tools,   │    │  (Star       │    │  (Fact &     │              │
-│  │  Dashboards) │    │   Schema)    │    │  Dimension   │              │
-│  └──────────────┘    └──────────────┘    │   Tables)    │              │
-│                                           └──────────────┘              │
-└─────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+    subgraph Sources["Source Systems"]
+        CRM[(CRM)]
+        ERP[(ERP)]
+        Files[Flat Files]
+    end
+    
+    subgraph ETL["ETL Layer"]
+        Extract[Extract]
+        Transform[Transform]
+        Load[Load]
+    end
+    
+    subgraph Staging["Staging Area"]
+        Stage[(Raw Data)]
+    end
+    
+    subgraph Warehouse["Data Warehouse"]
+        DimModel[Dimensional Modeling]
+        DW[(Star Schema)]
+    end
+    
+    subgraph Presentation["Presentation Layer"]
+        BI[BI Tools]
+        Dash[Dashboards]
+    end
+    
+    Sources -->|Extract| ETL
+    ETL -->|Transform| ETL
+    ETL -->|Load| Staging
+    Staging -->|Dimension/Fact Load| Warehouse
+    Warehouse -->|Query| Presentation
 ```
 
-### Dimensional Model (Star Schema)
+### Architecture Layers
 
+| Layer | Purpose | Technologies |
+|-------|---------|--------------|
+| **Source Systems** | CRM, ERP, Flat file exports | PostgreSQL, REST APIs, CSV/Excel/Parquet |
+| **ETL Layer** | Extract, Transform, Load pipelines | Python (pandas, SQLAlchemy), Airflow |
+| **Staging Area** | Raw data landing zone | PostgreSQL schemas |
+| **Data Warehouse** | Star schema, dimensional models | PostgreSQL/Snowflake, dbt |
+| **Presentation Layer** | BI dashboards, self-service analytics | Tableau/Power BI/Metabase |
+
+---
+
+## Dimensional Model (Star Schema)
+
+```mermaid
+erDiagram
+    FACT_SALES ||--o{ DIM_DATE : date_key
+    FACT_SALES ||--o{ DIM_CUSTOMER : customer_key
+    FACT_SALES ||--o{ DIM_PRODUCT : product_key
+    FACT_SALES ||--o{ DIM_STORE : store_key
+    FACT_SALES ||--o{ DIM_PROMOTION : promotion_key
+
+    FACT_SALES {
+        int sales_key PK
+        int date_key FK
+        int customer_key FK
+        int product_key FK
+        int store_key FK
+        int promotion_key FK
+        int quantity
+        decimal unit_price
+        decimal discount_amount
+        decimal sales_amount
+        decimal cost_amount
+        decimal profit_amount
+    }
+
+    DIM_DATE {
+        int date_key PK
+        date full_date
+        string day_name
+        int month
+        int quarter
+        int year
+        boolean is_weekend
+        int fiscal_year
+        int fiscal_quarter
+    }
+
+    DIM_CUSTOMER {
+        int customer_key PK
+        string customer_id NK
+        string first_name
+        string last_name
+        string email
+        string phone
+        string address
+        string city
+        string state
+        string country
+        string segment
+        date valid_from
+        date valid_to
+        boolean is_current
+    }
+
+    DIM_PRODUCT {
+        int product_key PK
+        string product_id NK
+        string product_name
+        string category
+        string subcategory
+        string brand
+        decimal unit_cost
+        decimal unit_price
+        string sku
+    }
+
+    DIM_STORE {
+        int store_key PK
+        string store_id NK
+        string store_name
+        string region
+        string country
+        string city
+        string manager
+        date open_date
+        int size_sqft
+    }
+
+    DIM_PROMOTION {
+        int promotion_key PK
+        string promotion_id NK
+        string promotion_name
+        string promotion_type
+        decimal discount_percent
+        decimal discount_amount
+        date start_date
+        date end_date
+        boolean is_active
+    }
 ```
-                    ┌─────────────────┐
-                    │  FACT SALES     │
-                    │─────────────────│
-                    │ sales_key (PK)  │
-                    │ date_key (FK)   │◀──────────────────┐
-                    │ customer_key(FK)│                  │
-                    │ product_key(FK) │                  │
-                    │ store_key (FK)  │                  │
-                    │ promotion_key(FK)                 │
-                    │ quantity        │                  │
-                    │ unit_price      │                  │
-                    │ discount_amount │                  │
-                    │ sales_amount    │                  │
-                    │ cost_amount     │                  │
-                    │ profit_amount   │                  │
-                    └────────┬────────┘                  │
-                             │                           │
-              ┌──────────────┼──────────────┐           │
-              │              │              │           │
-              ▼              ▼              ▼           ▼
-       ┌───────────┐  ┌─────────────┐ ┌───────────┐ ┌─────────────┐
-       │DIM DATE   │  │DIM CUSTOMER │ │DIM PRODUCT│ │DIM STORE    │
-       │───────────│  │─────────────│ │───────────│ │─────────────│
-       │date_key   │  │customer_key │ │product_key│ │store_key    │
-       │full_date  │  │first_name   │ │product_name│ │store_name   │
-       │day_name   │  │last_name    │ │category    │ │region       │
-       │month      │  │email        │ │subcategory │ │country      │
-       │quarter    │  │phone        │ │brand       │ │city         │
-       │year       │  │address      │ │unit_cost   │ │manager      │
-       │is_weekend │  │city         │ │unit_price  │ │open_date    │
-       └───────────┘  │country      │ └───────────┘ └─────────────┘
-                      │segment      │
-                      └─────────────┘
-```
+
+### Table Definitions
+
+| Table | Type | Grain | Key Columns |
+|-------|------|-------|-------------|
+| **fact_sales** | Fact | One row per sales transaction line item | `sales_key` (PK), `date_key`, `customer_key`, `product_key`, `store_key`, `promotion_key` (FKs) |
+| **dim_date** | Dimension | One row per day | `date_key` (PK, YYYYMMDD) |
+| **dim_customer** | Dimension (SCD2) | One row per customer version | `customer_key` (PK), `customer_id` (NK), `valid_from`, `valid_to`, `is_current` |
+| **dim_product** | Dimension | One row per product | `product_key` (PK), `product_id` (NK) |
+| **dim_store** | Dimension | One row per store | `store_key` (PK), `store_id` (NK) |
+| **dim_promotion** | Dimension | One row per promotion | `promotion_key` (PK), `promotion_id` (NK) |
+
+### Key Design Decisions
+
+- **Surrogate Keys**: All dimensions use integer surrogate keys (`*_key`)
+- **Natural Keys**: Business keys preserved as `*_id` columns
+- **SCD Type 2**: `dim_customer` tracks historical changes with `valid_from`/`valid_to`/`is_current`
+- **Partitioning**: `fact_sales` partitioned by `date_key` (monthly)
+- **Unknown Members**: Late-arriving dimensions use surrogate key `-1`
+- **Degenerate Dimensions**: `transaction_number`, `line_number` stored in fact table
 
 ---
 
@@ -256,7 +353,7 @@ data-warehouse-project/
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/yourusername/data-warehouse-project.git
+git clone https://github.com/3bdelrahmanashraf/data-warehouse-project.git
 cd data-warehouse-project
 
 # 2. Set up environment
@@ -293,15 +390,26 @@ docker-compose -f docker/docker-compose.yml up --build -d
 
 ---
 
-## Team Roles & Responsibilities
+## Team Roles & Issues
 
-| Role | Primary Focus |
-|------|---------------|
-| Data Engineer Lead | ETL Pipeline Architecture, Data Modeling |
-| ETL Developer | Extract & Transform Layer, Data Quality |
-| BI Developer | Data Warehouse Loading, Dimensional Modeling |
-| Analytics Engineer | Analytical Models, KPI Calculations |
-| Visualization Specialist | Dashboards, Reports, User Experience |
+| Order | Role | GitHub Issue | Primary Focus | Key Deliverables |
+|-------|------|--------------|---------------|------------------|
+| 1 | Data Engineer Lead | [#1](https://github.com/3bdelrahmanashraf/data-warehouse-project/issues/1) | ETL Pipeline Architecture, Data Modeling | Infrastructure, schema design, CI/CD, architecture reviews |
+| 2 | ETL Developer | [#2](https://github.com/3bdelrahmanashraf/data-warehouse-project/issues/2) | Extract & Transform Layer, Data Quality | CRM/ERP/File extractors, cleaning, conforming, enrichment |
+| 3 | BI Developer | [#3](https://github.com/3bdelrahmanashraf/data-warehouse-project/issues/3) | Data Warehouse Loading, Dimensional Modeling | dbt dimensions/facts/marts, SCD2, loading logic |
+| 4 | Analytics Engineer | [#4](https://github.com/3bdelrahmanashraf/data-warehouse-project/issues/4) | Analytical Models, KPI Calculations, Forecasting | KPIs, cohort analysis, RFM, forecasting, statistics |
+| 5 | Visualization Specialist | [#5](https://github.com/3bdelrahmanashraf/data-warehouse-project/issues/5) | Dashboards, Reports, User Experience | 4 dashboards, self-service, UAT, documentation |
+
+### Issue Dependencies
+
+```mermaid
+flowchart TD
+    I1[#1 Data Engineer Lead] --> I2[#2 ETL Developer]
+    I2 --> I3[#3 BI Developer]
+    I3 --> I4[#4 Analytics Engineer]
+    I3 --> I5[#5 Visualization Specialist]
+    I4 --> I5
+```
 
 ---
 
