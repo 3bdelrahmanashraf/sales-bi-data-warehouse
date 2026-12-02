@@ -1,0 +1,261 @@
+version: 2
+
+models:
+  - name: sales_performance
+    description: "Daily sales performance mart with enriched attributes"
+    columns:
+      - name: date_key
+        description: "Foreign key to dim_date"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+
+      - name: store_key
+        description: "Foreign key to dim_store"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_store')
+              field: store_key
+
+      - name: product_key
+        description: "Foreign key to dim_product"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_product')
+              field: product_key
+
+      - name: customer_key
+        description: "Foreign key to dim_customer"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_customer')
+              field: customer_key
+
+      - name: promotion_key
+        description: "Foreign key to dim_promotion"
+        tests:
+          - relationships:
+              to: ref('dim_promotion')
+              field: promotion_key
+
+      - name: total_quantity
+        description: "Total units sold"
+        tests:
+          - not_null
+          - expression_is_true: "total_quantity >= 0"
+
+      - name: total_sales
+        description: "Total sales revenue"
+        tests:
+          - not_null
+          - expression_is_true: "total_sales >= 0"
+
+      - name: total_profit
+        description: "Total profit"
+        tests:
+          - not_null
+
+      - name: total_transactions
+        description: "Number of unique transactions"
+        tests:
+          - not_null
+          - expression_is_true: "total_transactions >= 0"
+
+      - name: profit_margin_pct
+        description: "Profit margin percentage"
+        tests:
+          - not_null
+          - expression_is_true: "profit_margin_pct between -100 and 100"
+
+  - name: sales_weekly
+    description: "Weekly aggregated sales performance"
+    columns:
+      - name: year
+        tests:
+          - not_null
+          - expression_is_true: "year between 2020 and 2035"
+
+      - name: week_of_year
+        tests:
+          - not_null
+          - expression_is_true: "week_of_year between 1 and 53"
+
+      - name: total_sales
+        tests:
+          - not_null
+          - expression_is_true: "total_sales >= 0"
+
+      - name: profit_margin_pct
+        tests:
+          - expression_is_true: "profit_margin_pct between -100 and 100"
+
+  - name: sales_monthly
+    description: "Monthly sales with YoY/MoM growth"
+    columns:
+      - name: year
+        tests:
+          - not_null
+          - expression_is_true: "year between 2020 and 2035"
+
+      - name: month
+        tests:
+          - not_null
+          - expression_is_true: "month between 1 and 12"
+
+      - name: mom_growth_pct
+        tests:
+          - expression_is_true: "mom_growth_pct is null or mom_growth_pct between -100 and 1000"
+
+      - name: yoy_growth_pct
+        tests:
+          - expression_is_true: "yoy_growth_pct is null or yoy_growth_pct between -100 and 1000"
+
+  - name: customer_analytics
+    description: "Customer RFM segmentation, cohorts, LTV, churn risk"
+    columns:
+      - name: customer_key
+        description: "Foreign key to dim_customer"
+        tests:
+          - not_null
+          - unique
+          - relationships:
+              to: ref('dim_customer')
+              field: customer_key
+
+      - name: rfm_score
+        description: "3-digit RFM score (111-555)"
+        tests:
+          - not_null
+          - expression_is_true: "rfm_score ~ '^[1-5]{3}$'"
+
+      - name: rfm_segment
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - Champions
+                - Loyal Customers
+                - New Customers
+                - At Risk
+                - Lost
+                - Potential Loyalists
+                - "Can't Lose Them"
+                - Promising
+                - Need Attention
+                - Other
+
+      - name: r_score
+        tests:
+          - not_null
+          - expression_is_true: "r_score between 1 and 5"
+
+      - name: f_score
+        tests:
+          - not_null
+          - expression_is_true: "f_score between 1 and 5"
+
+      - name: m_score
+        tests:
+          - not_null
+          - expression_is_true: "m_score between 1 and 5"
+
+      - name: churn_risk
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - Very Low
+                - Low
+                - Medium
+                - High
+
+      - name: estimated_ltv
+        tests:
+          - not_null
+          - expression_is_true: "estimated_ltv >= 0"
+
+      - name: cohort_month
+        tests:
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+
+  - name: inventory_mart
+    description: "Daily inventory levels, turnover, stockout risk, aging"
+    columns:
+      - name: date_key
+        description: "Foreign key to dim_date"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+
+      - name: product_key
+        description: "Foreign key to dim_product"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_product')
+              field: product_key
+
+      - name: store_key
+        description: "Foreign key to dim_store"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_store')
+              field: store_key
+
+      - name: quantity_on_hand
+        tests:
+          - not_null
+          - expression_is_true: "quantity_on_hand >= 0"
+
+      - name: quantity_available
+        tests:
+          - not_null
+          - expression_is_true: "quantity_available >= 0"
+
+      - name: inventory_turnover_ratio
+        tests:
+          - expression_is_true: "inventory_turnover_ratio is null or inventory_turnover_ratio > 0"
+
+      - name: days_of_supply
+        tests:
+          - expression_is_true: "days_of_supply is null or days_of_supply > 0"
+
+      - name: stockout_flag
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+
+      - name: stock_level_status
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - Critical
+                - Low
+                - Adequate
+
+      - name: aging_bucket
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - '0-30 days'
+                - '31-90 days'
+                - '91-180 days'
+                - '181-365 days'
+                - '365+ days'
+
+      - name: inventory_turnover_ratio
+        tests:
+          - expression_is_true: "inventory_turnover_ratio is null or inventory_turnover_ratio > 0"
