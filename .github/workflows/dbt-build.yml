@@ -1,0 +1,202 @@
+name: dbt Build and Test
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  dbt-deps:
+    name: Install dbt Dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+          cache: 'pip'
+
+      - name: Install dbt
+        run: pip install dbt-core==1.7.0 dbt-postgres==1.7.0
+
+      - name: Install dbt dependencies
+        run: dbt deps --project-dir config
+
+  dbt-compile:
+    name: dbt Compile
+    needs: dbt-deps
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+          cache: 'pip'
+
+      - name: Install dbt
+        run: pip install dbt-core==1.7.0 dbt-postgres==1.7.0
+
+      - name: Configure dbt profile
+        run: |
+          mkdir -p ~/.dbt
+          cat > ~/.dbt/profiles.yml << EOF
+          sales_bi_warehouse:
+            target: test
+            outputs:
+              test:
+                type: postgres
+                host: localhost
+                user: postgres
+                password: postgres
+                port: 5432
+                dbname: warehouse_test
+                schema: warehouse
+                threads: 4
+          EOF
+
+      - name: Start test PostgreSQL
+        uses: harmon758/postgresql-action@v1
+        with:
+          postgresql db: warehouse_test
+          postgresql user: postgres
+          postgresql password: postgres
+
+      - name: Initialize database
+        run: python scripts/init_db.py
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_NAME: warehouse_test
+          DB_USER: postgres
+          DB_PASSWORD: postgres
+
+      - name: Run dbt compile
+        run: dbt compile --project-dir config
+
+  dbt-run:
+    name: dbt Run
+    needs: dbt-compile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+          cache: 'pip'
+
+      - name: Install dbt
+        run: pip install dbt-core==1.7.0 dbt-postgres==1.7.0
+
+      - name: Configure dbt profile
+        run: |
+          mkdir -p ~/.dbt
+          cat > ~/.dbt/profiles.yml << EOF
+          sales_bi_warehouse:
+            target: test
+            outputs:
+              test:
+                type: postgres
+                host: localhost
+                user: postgres
+                password: postgres
+                port: 5432
+                dbname: warehouse_test
+                schema: warehouse
+                threads: 4
+          EOF
+
+      - name: Run dbt run (staging + dimensions)
+        run: dbt run --select staging,dimensions --project-dir config
+
+  dbt-test:
+    name: dbt Test
+    needs: dbt-run
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+          cache: 'pip'
+
+      - name: Install dbt
+        run: pip install dbt-core==1.7.0 dbt-postgres==1.7.0
+
+      - name: Configure dbt profile
+        run: |
+          mkdir -p ~/.dbt
+          cat > ~/.dbt/profiles.yml << EOF
+          sales_bi_warehouse:
+            target: test
+            outputs:
+              test:
+                type: postgres
+                host: localhost
+                user: postgres
+                password: postgres
+                port: 5432
+                dbname: warehouse_test
+                schema: warehouse
+                threads: 4
+          EOF
+
+      - name: Run dbt test
+        run: dbt test --project-dir config
+
+  dbt-docs:
+    name: Generate dbt Documentation
+    needs: dbt-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+          cache: 'pip'
+
+      - name: Install dbt
+        run: pip install dbt-core==1.7.0 dbt-postgres==1.7.0
+
+      - name: Configure dbt profile
+        run: |
+          mkdir -p ~/.dbt
+          cat > ~/.dbt/profiles.yml << EOF
+          sales_bi_warehouse:
+            target: test
+            outputs:
+              test:
+                type: postgres
+                host: localhost
+                user: postgres
+                password: postgres
+                port: 5432
+                dbname: warehouse_test
+                schema: warehouse
+                threads: 4
+          EOF
+
+      - name: Generate dbt docs
+        run: dbt docs generate --project-dir config
+
+      - name: Upload dbt docs as artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: dbt-docs
+          path: target/
+          retention-days: 7

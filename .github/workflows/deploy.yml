@@ -1,0 +1,130 @@
+name: Deploy to Staging/Production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+
+jobs:
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.event.inputs.environment == 'staging'
+    environment: staging
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r docker/requirements.txt
+          pip install dbt-core==1.7.0 dbt-postgres==1.7.0
+
+      - name: Configure dbt profile for staging
+        run: |
+          mkdir -p ~/.dbt
+          cat > ~/.dbt/profiles.yml << EOF
+          sales_bi_warehouse:
+            target: staging
+            outputs:
+              staging:
+                type: postgres
+                host: ${{ secrets.STAGING_DB_HOST }}
+                user: ${{ secrets.STAGING_DB_USER }}
+                password: ${{ secrets.STAGING_DB_PASSWORD }}
+                port: ${{ secrets.STAGING_DB_PORT }}
+                dbname: ${{ secrets.STAGING_DB_NAME }}
+                schema: warehouse
+                threads: 8
+          EOF
+
+      - name: Run dbt deps
+        run: dbt deps --project-dir config
+
+      - name: Run dbt run (staging)
+        run: dbt run --project-dir config --target staging
+
+      - name: Run dbt test (staging)
+        run: dbt test --project-dir config --target staging
+
+      - name: Deploy to staging environment
+        run: |
+          echo "Deploying to staging environment..."
+          # Add actual deployment commands here (e.g., docker-compose, kubernetes, etc.)
+          echo "Staging deployment completed"
+
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    if: github.event.inputs.environment == 'production'
+    environment: production
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r docker/requirements.txt
+          pip install dbt-core==1.7.0 dbt-postgres==1.7.0
+
+      - name: Configure dbt profile for production
+        run: |
+          mkdir -p ~/.dbt
+          cat > ~/.dbt/profiles.yml << EOF
+          sales_bi_warehouse:
+            target: production
+            outputs:
+              production:
+                type: postgres
+                host: ${{ secrets.PROD_DB_HOST }}
+                user: ${{ secrets.PROD_DB_USER }}
+                password: ${{ secrets.PROD_DB_PASSWORD }}
+                port: ${{ secrets.PROD_DB_PORT }}
+                dbname: ${{ secrets.PROD_DB_NAME }}
+                schema: warehouse
+                threads: 16
+          EOF
+
+      - name: Run dbt deps
+        run: dbt deps --project-dir config
+
+      - name: Run dbt run (production)
+        run: dbt run --project-dir config --target production
+
+      - name: Run dbt test (production)
+        run: dbt test --project-dir config --target production
+
+      - name: Deploy to production environment
+        run: |
+          echo "Deploying to production environment..."
+          # Add actual deployment commands here (e.g., docker-compose, kubernetes, etc.)
+          echo "Production deployment completed"
+
+      - name: Notify on success
+        if: success()
+        run: |
+          echo "Deployment to production completed successfully!"
+          # Add notification (Slack, email, etc.)
