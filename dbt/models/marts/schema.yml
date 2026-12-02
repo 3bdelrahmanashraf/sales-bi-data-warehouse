@@ -1,0 +1,85 @@
+version: 2
+
+models:
+  - name: sales_performance
+    description: "Sales performance mart with multi-dimensional analysis"
+    columns:
+      - name: year
+        tests:
+          - not_null
+      - name: month
+        tests:
+          - not_null
+          - expression_is_true: "month >= 1 and month <= 12"
+      - name: total_sales_amount
+        tests:
+          - not_null
+          - expression_is_true: "total_sales_amount >= 0"
+      - name: total_profit_amount
+      - name: overall_profit_margin_pct
+        tests:
+          - expression_is_true: "overall_profit_margin_pct >= -100 and overall_profit_margin_pct <= 100"
+
+  - name: customer_analytics
+    description: "Customer analytics with RFM and cohort analysis"
+    columns:
+      - name: customer_key
+        tests:
+          - unique
+          - not_null
+      - name: rfm_segment
+        tests:
+          - accepted_values:
+              values: ['Champions', 'Loyal Customers', 'New Customers', 'At Risk', 'Lost', 'Potential Loyalists']
+      - name: lifetime_sales
+        tests:
+          - expression_is_true: "lifetime_sales >= 0"
+      - name: recency_days
+        tests:
+          - expression_is_true: "recency_days >= 0"
+
+  - name: inventory_mart
+    description: "Inventory analysis with stock status and turnover"
+    columns:
+      - name: product_id
+        tests:
+          - not_null
+      - name: store_id
+        tests:
+          - not_null
+      - name: stock_status
+        tests:
+          - accepted_values:
+              values: ['IN_STOCK', 'LOW_STOCK', 'REORDER_NEEDED', 'OUT_OF_STOCK']
+      - name: days_of_supply
+      - name: inventory_turnover
+
+  - name: sales_weekly
+    description: "Weekly sales aggregations"
+    columns:
+      - name: year
+        tests:
+          - not_null
+      - name: week_of_year
+        tests:
+          - not_null
+          - expression_is_true: "week_of_year >= 1 and week_of_year <= 53"
+      - name: total_sales_amount
+        tests:
+          - expression_is_true: "total_sales_amount >= 0"
+
+  - name: sales_monthly
+    description: "Monthly sales aggregations with MoM growth"
+    columns:
+      - name: year
+        tests:
+          - not_null
+      - name: month
+        tests:
+          - not_null
+          - expression_is_true: "month >= 1 and month <= 12"
+      - name: total_sales_amount
+        tests:
+          - expression_is_true: "total_sales_amount >= 0"
+      - name: new_customers
+      - name: returning_customers

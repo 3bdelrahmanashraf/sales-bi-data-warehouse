@@ -1,0 +1,73 @@
+name: staging_checkpoint
+config_version: 1.0
+class_name: Checkpoint
+run_name_template: "%Y%m%d-%H%M%S-staging-validation"
+validations:
+  - batch_request:
+      datasource_name: warehouse
+      data_connector_name: default_runtime_data_connector_name
+      data_asset_name: stg_crm_customers
+      runtime_parameters:
+        query: "SELECT * FROM staging.customers"
+      batch_identifiers:
+        pipeline_stage: staging
+        batch_id: "{{ run_id }}"
+    expectation_suite_name: staging_suite
+    action_list:
+      - name: store_validation_result
+        action:
+          class_name: StoreValidationResultAction
+      - name: store_evaluation_params
+        action:
+          class_name: StoreEvaluationParametersAction
+      - name: update_data_docs
+        action:
+          class_name: UpdateDataDocsAction
+          site_names:
+            - local_site
+
+  - batch_request:
+      datasource_name: warehouse
+      data_connector_name: default_runtime_data_connector_name
+      data_asset_name: stg_erp_products
+      runtime_parameters:
+        query: "SELECT * FROM staging.products"
+      batch_identifiers:
+        pipeline_stage: staging
+        batch_id: "{{ run_id }}"
+    expectation_suite_name: staging_suite
+    action_list:
+      - name: store_validation_result
+        action:
+          class_name: StoreValidationResultAction
+      - name: store_evaluation_params
+        action:
+          class_name: StoreEvaluationParametersAction
+      - name: update_data_docs
+        action:
+          class_name: UpdateDataDocsAction
+          site_names:
+            - local_site
+
+  - batch_request:
+      datasource_name: warehouse
+      data_connector_name: default_runtime_data_connector_name
+      data_asset_name: stg_erp_sales_orders
+      runtime_parameters:
+        query: "SELECT * FROM staging.sales_orders"
+      batch_identifiers:
+        pipeline_stage: staging
+        batch_id: "{{ run_id }}"
+    expectation_suite_name: staging_suite
+    action_list:
+      - name: store_validation_result
+        action:
+          class_name: StoreValidationResultAction
+      - name: store_evaluation_params
+        action:
+          class_name: StoreEvaluationParametersAction
+      - name: update_data_docs
+        action:
+          class_name: UpdateDataDocsAction
+          site_names:
+            - local_site

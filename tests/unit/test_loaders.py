@@ -187,7 +187,7 @@ class TestDimensionLoader:
 
     def test_get_primary_keys(self, loader):
         keys = loader.get_primary_keys("dim_customer")
-        expected = ['customer_key', 'product_key', 'store_key', 'promotion_key', 'date_key']
+        expected = ['customer_key']
         assert keys == expected
 
     def test_get_update_columns(self, loader):

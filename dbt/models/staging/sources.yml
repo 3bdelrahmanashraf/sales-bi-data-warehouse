@@ -1,0 +1,77 @@
+version: 2
+
+sources:
+  - name: crm
+    database: "{{ env_var('CRM_DATABASE', 'crm') }}"
+    schema: public
+    tables:
+      - name: customers
+        identifier: customers
+        description: "CRM customer master data"
+        columns:
+          - name: customer_id
+            description: "Unique customer identifier"
+            tests:
+              - unique
+              - not_null
+          - name: email
+            description: "Customer email address"
+            tests:
+              - not_null
+
+      - name: accounts
+        identifier: accounts
+        description: "CRM account master data"
+
+      - name: contacts
+        identifier: contacts
+        description: "CRM contact master data"
+
+  - name: erp
+    database: "{{ env_var('ERP_DATABASE', 'erp') }}"
+    schema: public
+    tables:
+      - name: products
+        identifier: products
+        description: "ERP product master data"
+        columns:
+          - name: product_id
+            tests:
+              - unique
+              - not_null
+
+      - name: sales_orders
+        identifier: sales_orders
+        description: "ERP sales order transactions"
+        columns:
+          - name: transaction_number
+            tests:
+              - unique
+              - not_null
+          - name: order_date
+            tests:
+              - not_null
+
+      - name: inventory
+        identifier: inventory
+        description: "ERP inventory levels"
+
+      - name: stores
+        identifier: stores
+        description: "ERP store master data"
+
+      - name: promotions
+        identifier: promotions
+        description: "ERP promotion master data"
+
+  - name: flat_files
+    database: "{{ env_var('FLAT_FILE_DATABASE', 'staging') }}"
+    schema: staging
+    tables:
+      - name: sales_exports
+        identifier: sales_exports
+        description: "Flat file sales exports"
+
+      - name: inventory_snapshots
+        identifier: inventory_snapshots
+        description: "Flat file inventory snapshots"

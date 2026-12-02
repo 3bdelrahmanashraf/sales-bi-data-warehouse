@@ -1,0 +1,80 @@
+version: 2
+
+models:
+  - name: stg_crm_customers
+    description: "Cleaned CRM customer data"
+    columns:
+      - name: customer_id
+        description: "Unique customer identifier"
+        tests:
+          - unique
+          - not_null
+      - name: email
+        description: "Customer email (lowercased)"
+        tests:
+          - not_null
+      - name: country
+        description: "ISO 3166-1 alpha-2 country code"
+        tests:
+          - not_null
+
+  - name: stg_erp_products
+    description: "Cleaned ERP product data"
+    columns:
+      - name: product_id
+        tests:
+          - unique
+          - not_null
+      - name: unit_cost
+        tests:
+          - not_null
+      - name: unit_price
+        tests:
+          - not_null
+
+  - name: stg_erp_sales_orders
+    description: "Cleaned ERP sales orders"
+    columns:
+      - name: transaction_number
+        tests:
+          - unique
+          - not_null
+      - name: order_date
+        tests:
+          - not_null
+      - name: quantity
+        tests:
+          - not_null
+          - expression_is_true: "quantity > 0"
+      - name: sales_amount
+        tests:
+          - not_null
+          - expression_is_true: "sales_amount >= 0"
+
+  - name: stg_erp_stores
+    description: "Cleaned ERP store data"
+    columns:
+      - name: store_id
+        tests:
+          - unique
+          - not_null
+      - name: country
+        tests:
+          - not_null
+
+  - name: stg_erp_promotions
+    description: "Cleaned ERP promotion data"
+    columns:
+      - name: promotion_id
+        tests:
+          - unique
+          - not_null
+      - name: start_date
+        tests:
+          - not_null
+      - name: end_date
+        tests:
+          - not_null
+      - name: discount_percent
+        tests:
+          - expression_is_true: "discount_percent >= 0 and discount_percent <= 100"

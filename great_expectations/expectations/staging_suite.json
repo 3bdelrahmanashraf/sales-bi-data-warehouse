@@ -1,0 +1,141 @@
+{
+  "expectation_suite_name": "staging_suite",
+  "data_asset_type": "postgresql",
+  "expectations": [
+    {
+      "expectation_type": "expect_table_row_count_to_be_between",
+      "kwargs": {
+        "min_value": 1,
+        "max_value": 10000000
+      },
+      "meta": {
+        "description": "Staging tables should have reasonable row counts"
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": {
+        "column": "customer_id",
+        "mostly": 1.0
+      },
+      "meta": {
+        "description": "CRM customer_id should never be null"
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": {
+        "column": "product_id",
+        "mostly": 1.0
+      },
+      "meta": {
+        "description": "ERP product_id should never be null"
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": {
+        "column": "order_date",
+        "mostly": 1.0
+      },
+      "meta": {
+        "description": "Sales order date should never be null"
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": {
+        "column": "transaction_number",
+        "mostly": 1.0
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": {
+        "column": "quantity",
+        "mostly": 1.0
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_between",
+      "kwargs": {
+        "column": "quantity",
+        "min_value": 1,
+        "max_value": 10000,
+        "mostly": 1.0
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_between",
+      "kwargs": {
+        "column": "sales_amount",
+        "min_value": 0,
+        "max_value": 1000000,
+        "mostly": 0.999
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_between",
+      "kwargs": {
+        "column": "unit_price",
+        "min_value": 0,
+        "max_value": 100000,
+        "mostly": 0.999
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_match_regex",
+      "kwargs": {
+        "column": "email",
+        "regex": "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$",
+        "mostly": 0.99
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_in_set",
+      "kwargs": {
+        "column": "country",
+        "value_set": ["US", "CA", "GB", "DE", "FR", "MX", "BR", "AU", "JP", "CN", "IN"],
+        "mostly": 0.99
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_in_set",
+      "kwargs": {
+        "column": "segment",
+        "value_set": ["Premium", "Standard", "Basic"],
+        "mostly": 0.99
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_in_set",
+      "kwargs": {
+        "column": "tier",
+        "value_set": ["Gold", "Silver", "Bronze"],
+        "mostly": 0.99
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_in_set",
+      "kwargs": {
+        "column": "promotion_type",
+        "value_set": ["Percentage", "Fixed", "BOGO"],
+        "mostly": 0.99
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_in_set",
+      "kwargs": {
+        "column": "store_type",
+        "value_set": ["Flagship", "Standard", "Outlet"],
+        "mostly": 0.99
+      }
+    }
+  ],
+  "meta": {
+    "notes": {
+      "format": "markdown",
+      "content": "Data quality expectations for staging layer tables. These run after extraction and before transformation."
+    }
+  }
+}
