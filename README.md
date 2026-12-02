@@ -72,11 +72,11 @@ flowchart LR
 
 ```mermaid
 erDiagram
-    FACT_SALES ||--o{ DIM_DATE : date_key
-    FACT_SALES ||--o{ DIM_CUSTOMER : customer_key
-    FACT_SALES ||--o{ DIM_PRODUCT : product_key
-    FACT_SALES ||--o{ DIM_STORE : store_key
-    FACT_SALES ||--o{ DIM_PROMOTION : promotion_key
+    FACT_SALES ||--o{ DIM_DATE : "date_key"
+    FACT_SALES ||--o{ DIM_CUSTOMER : "customer_key"
+    FACT_SALES ||--o{ DIM_PRODUCT : "product_key"
+    FACT_SALES ||--o{ DIM_STORE : "store_key"
+    FACT_SALES ||--o{ DIM_PROMOTION : "promotion_key"
 
     FACT_SALES {
         int sales_key PK
@@ -86,16 +86,16 @@ erDiagram
         int store_key FK
         int promotion_key FK
         int quantity
-        decimal unit_price
-        decimal discount_amount
-        decimal sales_amount
-        decimal cost_amount
-        decimal profit_amount
+        numeric unit_price
+        numeric discount_amount
+        numeric sales_amount
+        numeric cost_amount
+        numeric profit_amount
     }
 
     DIM_DATE {
         int date_key PK
-        date full_date
+        string full_date
         string day_name
         int month
         int quarter
@@ -117,8 +117,8 @@ erDiagram
         string state
         string country
         string segment
-        date valid_from
-        date valid_to
+        string valid_from
+        string valid_to
         boolean is_current
     }
 
@@ -129,8 +129,8 @@ erDiagram
         string category
         string subcategory
         string brand
-        decimal unit_cost
-        decimal unit_price
+        numeric unit_cost
+        numeric unit_price
         string sku
     }
 
@@ -142,7 +142,7 @@ erDiagram
         string country
         string city
         string manager
-        date open_date
+        string open_date
         int size_sqft
     }
 
@@ -151,10 +151,10 @@ erDiagram
         string promotion_id NK
         string promotion_name
         string promotion_type
-        decimal discount_percent
-        decimal discount_amount
-        date start_date
-        date end_date
+        numeric discount_percent
+        numeric discount_amount
+        string start_date
+        string end_date
         boolean is_active
     }
 ```
