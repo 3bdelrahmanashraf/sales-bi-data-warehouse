@@ -353,7 +353,7 @@ data-warehouse-project/
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/3bdelrahmanashraf/data-warehouse-project.git
+git clone https://github.com/3bdelrahmanashraf/sales-bi-data-warehouse.git
 cd data-warehouse-project
 
 # 2. Set up environment
@@ -394,11 +394,11 @@ docker-compose -f docker/docker-compose.yml up --build -d
 
 | Order | Role | GitHub Issue | Primary Focus | Key Deliverables |
 |-------|------|--------------|---------------|------------------|
-| 1 | Data Engineer Lead | [#1](https://github.com/3bdelrahmanashraf/data-warehouse-project/issues/1) | ETL Pipeline Architecture, Data Modeling | Infrastructure, schema design, CI/CD, architecture reviews |
-| 2 | ETL Developer | [#2](https://github.com/3bdelrahmanashraf/data-warehouse-project/issues/2) | Extract & Transform Layer, Data Quality | CRM/ERP/File extractors, cleaning, conforming, enrichment |
-| 3 | BI Developer | [#3](https://github.com/3bdelrahmanashraf/data-warehouse-project/issues/3) | Data Warehouse Loading, Dimensional Modeling | dbt dimensions/facts/marts, SCD2, loading logic |
-| 4 | Analytics Engineer | [#4](https://github.com/3bdelrahmanashraf/data-warehouse-project/issues/4) | Analytical Models, KPI Calculations, Forecasting | KPIs, cohort analysis, RFM, forecasting, statistics |
-| 5 | Visualization Specialist | [#5](https://github.com/3bdelrahmanashraf/data-warehouse-project/issues/5) | Dashboards, Reports, User Experience | 4 dashboards, self-service, UAT, documentation |
+| 1 | Data Engineer Lead | [#1](https://github.com/3bdelrahmanashraf/sales-bi-data-warehouse/issues/1) | ETL Pipeline Architecture, Data Modeling | Infrastructure, schema design, CI/CD, architecture reviews |
+| 2 | ETL Developer | [#2](https://github.com/3bdelrahmanashraf/sales-bi-data-warehouse/issues/2) | Extract & Transform Layer, Data Quality | CRM/ERP/File extractors, cleaning, conforming, enrichment |
+| 3 | BI Developer | [#3](https://github.com/3bdelrahmanashraf/sales-bi-data-warehouse/issues/3) | Data Warehouse Loading, Dimensional Modeling | dbt dimensions/facts/marts, SCD2, loading logic |
+| 4 | Analytics Engineer | [#4](https://github.com/3bdelrahmanashraf/sales-bi-data-warehouse/issues/4) | Analytical Models, KPI Calculations, Forecasting | KPIs, cohort analysis, RFM, forecasting, statistics |
+| 5 | Visualization Specialist | [#5](https://github.com/3bdelrahmanashraf/sales-bi-data-warehouse/issues/5) | Dashboards, Reports, User Experience | 4 dashboards, self-service, UAT, documentation |
 
 ### Issue Dependencies
 
