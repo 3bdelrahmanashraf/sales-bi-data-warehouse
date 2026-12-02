@@ -1,0 +1,62 @@
+{
+  "data_asset_type": "Dataset",
+  "expectation_suite_name": "staging_suite",
+  "expectations": [
+    {
+      "expectation_type": "expect_table_row_count_to_be_between",
+      "kwargs": {
+        "min_value": 1,
+        "max_value": 10000000
+      },
+      "meta": {
+        "notes": "Staging tables should have at least 1 row"
+      }
+    },
+    {
+      "expectation_type": "expect_table_columns_to_match_set",
+      "kwargs": {
+        "column_set": ["customer_id", "first_name", "last_name", "email", "phone", "address", "city", "state", "country", "postal_code", "segment", "tier", "acquisition_channel", "acquisition_date", "created_at", "updated_at", "_loaded_at", "_source_system", "_batch_id"],
+        "exact_match": false
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": {
+        "column": "customer_id",
+        "mostly": 1.0
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_unique",
+      "kwargs": {
+        "column": "customer_id",
+        "mostly": 1.0
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_match_regex",
+      "kwargs": {
+        "column": "email",
+        "regex": "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$",
+        "mostly": 0.95
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_in_set",
+      "kwargs": {
+        "column": "segment",
+        "value_set": ["Premium", "Standard", "Basic", "Enterprise", "Unknown"],
+        "mostly": 0.95
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_in_set",
+      "kwargs": {
+        "column": "tier",
+        "value_set": ["Gold", "Silver", "Bronze", "Platinum", "Unknown"],
+        "mostly": 0.95
+      }
+    }
+  ],
+  "data_asset_type": "Dataset"
+}

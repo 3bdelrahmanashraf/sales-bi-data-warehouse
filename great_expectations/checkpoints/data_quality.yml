@@ -1,0 +1,97 @@
+config_version: 3.0
+
+class_name: Checkpoint
+
+template_name: "%Y%m%d-%H%M%S-{{suite_name}}"
+
+run_name_template: "%Y%m%d-%H%M%S-{{suite_name}}"
+
+expectation_suite_name: staging_suite
+
+batch_request:
+  datasource_name: postgres_datasource
+  data_connector_name: default_runtime_data_connector_name
+  data_asset_name: staging_tables
+  runtime_parameters:
+    query: |
+      SELECT * FROM staging.stg_crm_customers
+    batch_identifiers:
+      table: stg_crm_customers
+
+action_list:
+  - name: store_validation_result
+    action:
+      class_name: StoreValidationResultAction
+  - name: store_evaluation_params
+    action:
+      class_name: StoreEvaluationParametersAction
+  - name: update_data_docs
+    action:
+      class_name: UpdateDataDocsAction
+      site_names: []
+
+---
+config_version: 3.0
+
+class_name: Checkpoint
+
+template_name: "%Y%m%d-%H%M%S-{{suite_name}}"
+
+run_name_template: "%Y%m%d-%H%M%S-{{suite_name}}"
+
+expectation_suite_name: warehouse_suite
+
+batch_request:
+  datasource_name: postgres_datasource
+  data_connector_name: default_runtime_data_connector_name
+  data_asset_name: warehouse_tables
+  runtime_parameters:
+    query: |
+      SELECT * FROM warehouse.fact_sales
+    batch_identifiers:
+      table: fact_sales
+
+action_list:
+  - name: store_validation_result
+    action:
+      class_name: StoreValidationResultAction
+  - name: store_evaluation_params
+    action:
+      class_name: StoreEvaluationParametersAction
+  - name: update_data_docs
+    action:
+      class_name: UpdateDataDocsAction
+      site_names: []
+
+---
+config_version: 3.0
+
+class_name: Checkpoint
+
+template_name: "%Y%m%d-%H%M%S-{{suite_name}}"
+
+run_name_template: "%Y%m%d-%H%M%S-{{suite_name}}"
+
+expectation_suite_name: dimensions_suite
+
+batch_request:
+  datasource_name: postgres_datasource
+  data_connector_name: default_runtime_data_connector_name
+  data_asset_name: dimension_tables
+  runtime_parameters:
+    query: |
+      SELECT * FROM warehouse.dim_customer
+    batch_identifiers:
+      table: dim_customer
+
+action_list:
+  - name: store_validation_result
+    action:
+      class_name: StoreValidationResultAction
+  - name: store_evaluation_params
+    action:
+      class_name: StoreEvaluationParametersAction
+  - name: update_data_docs
+    action:
+      class_name: UpdateDataDocsAction
+      site_names: []

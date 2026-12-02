@@ -1,0 +1,45 @@
+name: 'sales_bi_warehouse'
+version: '1.0.0'
+config-version: 2
+
+profile: 'sales_bi_warehouse'
+
+model-paths: ["models"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  sales_bi_warehouse:
+    staging:
+      +schema: staging
+      +materialized: view
+    dimensions:
+      +schema: warehouse
+      +materialized: table
+    facts:
+      +schema: warehouse
+      +materialized: incremental
+      +incremental_strategy: merge
+      +unique_key: sales_key
+      +partition_by:
+        field: date_key
+        data_type: int64
+    marts:
+      +schema: marts
+      +materialized: table
+
+vars:
+  start_date: '2020-01-01'
+  end_date: '2035-12-31'
+  fiscal_year_start_month: 10
+
+dispatch:
+  - macro_namespace: dbt
+    search_order: ['sales_bi_warehouse', 'dbt']
