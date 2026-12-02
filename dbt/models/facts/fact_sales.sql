@@ -14,7 +14,7 @@
 }}
 
 with sales_staging as (
-    select * from {{ ref('stg_erp_sales_orders') }}
+    select * from {{ ref('stg_erp_sales') }}
     {% if is_incremental() %}
     where order_date >= (select max(order_date) from {{ this }}) - interval '{{ var("incremental_lookback_days") }} days'
     {% endif %}
@@ -59,7 +59,7 @@ enriched as (
         c.customer_key,
         p.product_key,
         st.store_key,
-        coalesce(pr.promotion_key, -1) as promotion_key,
+        coalesce(pr.promotion_key, {{ var('unknown_member_key') }}) as promotion_key,
         d.date_key,
         s.quantity,
         s.unit_price,

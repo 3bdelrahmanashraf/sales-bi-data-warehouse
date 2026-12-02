@@ -74,9 +74,9 @@ select
     count(distinct f.store_key) as active_stores,
 
     -- Promotion metrics
-    count(distinct case when f.promotion_key != -1 then f.promotion_key end) as active_promotions,
-    sum(case when f.promotion_key != -1 then f.discount_amount else 0 end) as promo_discount_amount,
-    round(sum(case when f.promotion_key != -1 then f.sales_amount else 0 end) / nullif(sum(f.sales_amount), 0) * 100, 2) as promo_sales_pct,
+    count(distinct case when f.promotion_key != {{ var('unknown_member_key') }} then f.promotion_key end) as active_promotions,
+    sum(case when f.promotion_key != {{ var('unknown_member_key') }} then f.discount_amount else 0 end) as promo_discount_amount,
+    round(sum(case when f.promotion_key != {{ var('unknown_member_key') }} then f.sales_amount else 0 end) / nullif(sum(f.sales_amount), 0) * 100, 2) as promo_sales_pct,
 
     -- Derived
     round(sum(f.sales_amount) / nullif(count(distinct f.transaction_number), 0), 2) as avg_transaction_value,

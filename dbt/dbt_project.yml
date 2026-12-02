@@ -64,3 +64,5 @@ vars:
   # Date dimension range
   date_dim_start: '2020-01-01'
   date_dim_end: '2030-12-31'
+  # Unknown member surrogate keys
+  unknown_member_key: -1

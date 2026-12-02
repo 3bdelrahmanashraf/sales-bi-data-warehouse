@@ -21,3 +21,13 @@
 {% macro hash_columns(columns) %}
     md5(concat_ws('|', {{ columns | map('quote') | join(', ') }}))
 {% endmacro %}
+
+{% macro star(from, except=[]) %}
+    select
+        {% for column in adapter.get_columns_in_relation(from) %}
+            {% if column.name not in except %}
+                {{ column.name }}{% if not loop.last %},{% endif %}
+            {% endif %}
+        {% endfor %}
+    from {{ from }}
+{% endmacro %}

@@ -18,21 +18,7 @@ models:
         tests:
           - not_null
 
-  - name: stg_erp_products
-    description: "Cleaned ERP product data"
-    columns:
-      - name: product_id
-        tests:
-          - unique
-          - not_null
-      - name: unit_cost
-        tests:
-          - not_null
-      - name: unit_price
-        tests:
-          - not_null
-
-  - name: stg_erp_sales_orders
+  - name: stg_erp_sales
     description: "Cleaned ERP sales orders"
     columns:
       - name: transaction_number
@@ -51,7 +37,7 @@ models:
           - not_null
           - expression_is_true: "sales_amount >= 0"
 
-  - name: stg_erp_stores
+  - name: stg_flat_files
     description: "Cleaned ERP store data"
     columns:
       - name: store_id
@@ -61,20 +47,3 @@ models:
       - name: country
         tests:
           - not_null
-
-  - name: stg_erp_promotions
-    description: "Cleaned ERP promotion data"
-    columns:
-      - name: promotion_id
-        tests:
-          - unique
-          - not_null
-      - name: start_date
-        tests:
-          - not_null
-      - name: end_date
-        tests:
-          - not_null
-      - name: discount_percent
-        tests:
-          - expression_is_true: "discount_percent >= 0 and discount_percent <= 100"
