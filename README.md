@@ -107,7 +107,7 @@ erDiagram
 
     DIM_CUSTOMER {
         int customer_key PK
-        string customer_id NK
+        string customer_id
         string first_name
         string last_name
         string email
@@ -124,7 +124,7 @@ erDiagram
 
     DIM_PRODUCT {
         int product_key PK
-        string product_id NK
+        string product_id
         string product_name
         string category
         string subcategory
@@ -136,7 +136,7 @@ erDiagram
 
     DIM_STORE {
         int store_key PK
-        string store_id NK
+        string store_id
         string store_name
         string region
         string country
@@ -148,7 +148,7 @@ erDiagram
 
     DIM_PROMOTION {
         int promotion_key PK
-        string promotion_id NK
+        string promotion_id
         string promotion_name
         string promotion_type
         numeric discount_percent
