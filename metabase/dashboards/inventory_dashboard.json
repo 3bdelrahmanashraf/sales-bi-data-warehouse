@@ -1,0 +1,385 @@
+{
+  "name": "Inventory Dashboard",
+  "description": "Operational inventory management dashboard for Supply Chain, Merchandising, and Store Operations teams. Tracks stock levels, turnover, stockout risk, days of supply, and reorder optimization across all products and stores.",
+  "parameters": [
+    {
+      "id": "snapshot_date",
+      "name": "Snapshot Date",
+      "type": "date",
+      "target": ["dimension", ["field", "snapshot_date", { "base-type": "type/Date" }]],
+      "default": { "value": "latest" }
+    },
+    {
+      "id": "regions",
+      "name": "Regions",
+      "type": "category",
+      "target": ["dimension", ["field", "region", { "base-type": "type/String" }]],
+      "default": { "value": ["North", "South", "East", "West"] }
+    },
+    {
+      "id": "categories",
+      "name": "Product Categories",
+      "type": "category",
+      "target": ["dimension", ["field", "category", { "base-type": "type/String" }]],
+      "default": { "value": ["Electronics", "Clothing", "Home & Garden", "Sports", "Books"] }
+    },
+    {
+      "id": "velocity_window",
+      "name": "Velocity Window (Days)",
+      "type": "number",
+      "target": ["dimension", ["field", "velocity_window", { "base-type": "type/Integer" }]],
+      "default": { "value": 30 }
+    }
+  ],
+  "cards": [
+    {
+      "name": "Total Inventory Value (Cost)",
+      "display": "scalar",
+      "visualization_settings": {
+        "scalar.color": "#2563EB",
+        "scalar.prefix": "$",
+        "scalar.compact": true
+      },
+      "dataset_query": {
+        "type": "query",
+        "query": {
+          "source-table": "marts.inventory_mart",
+          "aggregation": [
+            ["sum", ["field", "inventory_value_cost", { "base-type": "type/Float" }]]
+          ],
+          "filter": [
+            ["field", "snapshot_date", { "base-type": "type/Date" }],
+            "=",
+            { "type": "parameter", "target": ["dimension", ["field", "snapshot_date", { "base-type": "type/Date" }]] }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Total Inventory Value (Retail)",
+      "display": "scalar",
+      "visualization_settings": {
+        "scalar.color": "#16A34A",
+        "scalar.prefix": "$",
+        "scalar.compact": true
+      },
+      "dataset_query": {
+        "type": "query",
+        "query": {
+          "source-table": "marts.inventory_mart",
+          "aggregation": [
+            ["sum", ["field", "inventory_value_retail", { "base-type": "type/Float" }]]
+          ],
+          "filter": [
+            ["field", "snapshot_date", { "base-type": "type/Date" }],
+            "=",
+            { "type": "parameter", "target": ["dimension", ["field", "snapshot_date", { "base-type": "type/Date" }]] }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Out of Stock Count",
+      "display": "scalar",
+      "visualization_settings": {
+        "scalar.color": "#DC2626",
+        "scalar.compact": true
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT COUNT(*) as oos_count FROM marts.inventory_mart WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) AND stock_status = 'OUT_OF_STOCK'",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Reorder Needed Count",
+      "display": "scalar",
+      "visualization_settings": {
+        "scalar.color": "#F59E0B",
+        "scalar.compact": true
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT COUNT(*) as reorder_count FROM marts.inventory_mart WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) AND stock_status = 'REORDER_NEEDED'",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Avg Days of Supply",
+      "display": "scalar",
+      "visualization_settings": {
+        "scalar.color": "#8B5CF6",
+        "scalar.suffix": " days",
+        "scalar.compact": true
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT ROUND(AVG(days_of_supply), 1) as avg_dos FROM marts.inventory_mart WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) AND days_of_supply IS NOT NULL",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Inventory Turnover (Overall)",
+      "display": "scalar",
+      "visualization_settings": {
+        "scalar.color": "#6B7280",
+        "scalar.suffix": "x",
+        "scalar.compact": true
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT ROUND(AVG(inventory_turnover), 2) as avg_turnover FROM marts.inventory_mart WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) AND inventory_turnover IS NOT NULL",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Stock Status Distribution",
+      "display": "pie",
+      "visualization_settings": {
+        "graph.dimensions": ["stock_status"],
+        "graph.metrics": ["sku_count", "value_at_cost", "value_at_retail"]
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT stock_status, COUNT(*) as sku_count, SUM(inventory_value_cost) as value_at_cost, SUM(inventory_value_retail) as value_at_retail, SUM(quantity_on_hand) as total_units, SUM(quantity_available) as available_units FROM marts.inventory_mart WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) GROUP BY stock_status ORDER BY CASE stock_status WHEN 'OUT_OF_STOCK' THEN 1 WHEN 'REORDER_NEEDED' THEN 2 WHEN 'LOW_STOCK' THEN 3 WHEN 'IN_STOCK' THEN 4 END",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Inventory Value by Category",
+      "display": "bar",
+      "visualization_settings": {
+        "graph.dimensions": ["category"],
+        "graph.metrics": ["value_at_cost", "value_at_retail"],
+        "graph.series": {
+          "value_at_cost": { "type": "bar", "color": "#2563EB" },
+          "value_at_retail": { "type": "bar", "color": "#16A34A" }
+        },
+        "axis.left.format": "$#,##0"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT category, subcategory, SUM(inventory_value_cost) as value_at_cost, SUM(inventory_value_retail) as value_at_retail, SUM(quantity_on_hand) as units_on_hand, COUNT(*) as sku_count, AVG(inventory_turnover) as avg_turnover FROM marts.inventory_mart WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) GROUP BY category, subcategory ORDER BY value_at_cost DESC",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Days of Supply Distribution",
+      "display": "bar",
+      "visualization_settings": {
+        "graph.dimensions": ["dos_bucket"],
+        "graph.metrics": ["sku_count", "value_at_cost"],
+        "graph.series": {
+          "sku_count": { "type": "bar" },
+          "value_at_cost": { "type": "line", "axis": "right" }
+        },
+        "axis.left.format": "#,##0",
+        "axis.right.format": "$#,##0"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT CASE WHEN days_of_supply IS NULL THEN 'No Velocity' WHEN days_of_supply <= 7 THEN '0-7 Days (Critical)' WHEN days_of_supply <= 14 THEN '8-14 Days (Low)' WHEN days_of_supply <= 30 THEN '15-30 Days (Healthy)' WHEN days_of_supply <= 60 THEN '31-60 Days (Comfortable)' WHEN days_of_supply <= 90 THEN '61-90 Days (High)' ELSE '90+ Days (Overstock)' END as dos_bucket, COUNT(*) as sku_count, SUM(inventory_value_cost) as value_at_cost FROM marts.inventory_mart WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) GROUP BY dos_bucket ORDER BY CASE dos_bucket WHEN 'No Velocity' THEN 0 WHEN '0-7 Days (Critical)' THEN 1 WHEN '8-14 Days (Low)' THEN 2 WHEN '15-30 Days (Healthy)' THEN 3 WHEN '31-60 Days (Comfortable)' THEN 4 WHEN '61-90 Days (High)' THEN 5 ELSE 6 END",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Top 20 Overstock Items",
+      "display": "table",
+      "visualization_settings": {
+        "table.show-row-numbers": true,
+        "table.page-size": 20,
+        "table.column-formatting": {
+          "days_of_supply": { "format": "#,##0", "alignment": "right" },
+          "inventory_value_cost": { "format": "$#,##0", "alignment": "right" },
+          "inventory_turnover": { "format": "#,##0.00", "alignment": "right" }
+        }
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT product_name, category, brand, store_name, region, quantity_on_hand, quantity_available, days_of_supply, inventory_turnover, inventory_value_cost, inventory_value_retail, reorder_point, reorder_quantity FROM marts.inventory_mart WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) AND days_of_supply > 90 AND inventory_value_cost > 0 ORDER BY inventory_value_cost DESC LIMIT 20",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Store Stockout Heatmap",
+      "display": "table",
+      "visualization_settings": {
+        "table.show-row-numbers": true,
+        "table.pivot": true,
+        "table.column-formatting": {
+          "oos_rate_pct": { "format": "#,##0.0%", "alignment": "right" },
+          "lost_revenue_30d": { "format": "$#,##0", "alignment": "right" }
+        }
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT store_name, region, store_type, COUNT(CASE WHEN stock_status = 'OUT_OF_STOCK' THEN 1 END) as oos_count, COUNT(CASE WHEN stock_status = 'REORDER_NEEDED' THEN 1 END) as reorder_count, COUNT(CASE WHEN stock_status = 'LOW_STOCK' THEN 1 END) as low_stock_count, COUNT(*) as total_skus, ROUND(COUNT(CASE WHEN stock_status = 'OUT_OF_STOCK' THEN 1 END) * 100.0 / COUNT(*), 1) as oos_rate_pct, SUM(CASE WHEN stock_status = 'OUT_OF_STOCK' THEN sales_amount_30d ELSE 0 END) as lost_revenue_30d FROM marts.inventory_mart im LEFT JOIN (SELECT product_id, store_id, SUM(sales_amount) as sales_amount_30d FROM fact_sales WHERE order_date >= CURRENT_DATE - INTERVAL '30 days' GROUP BY product_id, store_id) sv ON im.product_id = sv.product_id AND im.store_id = sv.store_id WHERE im.snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) GROUP BY store_name, region, store_type ORDER BY oos_rate_pct DESC",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Reorder Priority List",
+      "display": "table",
+      "visualization_settings": {
+        "table.show-row-numbers": true,
+        "table.page-size": 50,
+        "table.column-formatting": {
+          "priority_score": { "format": "#,##0", "alignment": "right" },
+          "days_of_supply": { "format": "#,##0", "alignment": "right" },
+          "avg_daily_sales": { "format": "#,##0.00", "alignment": "right" },
+          "inventory_value_cost": { "format": "$#,##0", "alignment": "right" },
+          "suggested_order_qty": { "format": "#,##0", "alignment": "right" }
+        }
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT im.product_name, im.category, im.brand, im.store_name, im.region, im.quantity_available, im.reorder_point, im.reorder_quantity, im.days_of_supply, im.avg_daily_sales, im.inventory_value_cost, sv.total_sold_30d, CASE WHEN im.stock_status = 'OUT_OF_STOCK' THEN 100 WHEN im.stock_status = 'REORDER_NEEDED' THEN 75 WHEN im.stock_status = 'LOW_STOCK' THEN 50 ELSE 25 END + CASE WHEN im.days_of_supply <= 3 THEN 25 WHEN im.days_of_supply <= 7 THEN 15 WHEN im.days_of_supply <= 14 THEN 5 ELSE 0 END as priority_score, CASE WHEN im.avg_daily_sales > 0 THEN GREATEST(im.reorder_quantity, CEIL(im.avg_daily_sales * 30)) ELSE im.reorder_quantity END as suggested_order_qty, im.stock_status FROM marts.inventory_mart im LEFT JOIN (SELECT product_id, store_id, SUM(quantity) as total_sold_30d FROM fact_sales WHERE order_date >= CURRENT_DATE - INTERVAL '30 days' GROUP BY product_id, store_id) sv ON im.product_id = sv.product_id AND im.store_id = sv.store_id WHERE im.snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) AND im.stock_status IN ('OUT_OF_STOCK', 'REORDER_NEEDED', 'LOW_STOCK') ORDER BY priority_score DESC, im.inventory_value_cost DESC",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Turnover by Category",
+      "display": "bar",
+      "visualization_settings": {
+        "graph.dimensions": ["category"],
+        "graph.metrics": ["avg_turnover", "fast_movers", "slow_movers"],
+        "graph.series": {
+          "avg_turnover": { "type": "bar", "color": "#2563EB" },
+          "fast_movers": { "type": "line", "axis": "right", "color": "#16A34A" },
+          "slow_movers": { "type": "line", "axis": "right", "color": "#DC2626" }
+        },
+        "axis.left.format": "#,##0.00",
+        "axis.right.format": "#,##0"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT category, AVG(inventory_turnover) as avg_turnover, MEDIAN(inventory_turnover) as median_turnover, COUNT(*) as sku_count, SUM(inventory_value_cost) as total_value, SUM(CASE WHEN inventory_turnover >= 6 THEN 1 ELSE 0 END) as fast_movers, SUM(CASE WHEN inventory_turnover < 1 THEN 1 ELSE 0 END) as slow_movers FROM marts.inventory_mart WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) AND inventory_turnover IS NOT NULL GROUP BY category ORDER BY avg_turnover DESC",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Turnover vs Days of Supply Scatter",
+      "display": "scatter",
+      "visualization_settings": {
+        "graph.dimensions": ["product_name"],
+        "graph.metrics": ["inventory_turnover", "days_of_supply", "inventory_value_cost", "category"],
+        "graph.series": {
+          "inventory_turnover": { "type": "scatter", "x": "days_of_supply", "y": "inventory_turnover", "size": "inventory_value_cost", "color": "category" }
+        },
+        "axis.left.format": "#,##0.00",
+        "axis.bottom.format": "#,##0"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT product_name, category, brand, store_name, inventory_turnover, days_of_supply, inventory_value_cost, avg_daily_sales, quantity_on_hand FROM marts.inventory_mart WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) AND inventory_turnover IS NOT NULL AND days_of_supply IS NOT NULL",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Inventory Aging Waterfall",
+      "display": "bar",
+      "visualization_settings": {
+        "graph.dimensions": ["age_bucket"],
+        "graph.metrics": ["value"],
+        "graph.series": {
+          "value": { "type": "bar", "color": "#2563EB" }
+        },
+        "axis.left.format": "$#,##0"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT '0-30 Days' as age_bucket, SUM(CASE WHEN days_of_supply BETWEEN 0 AND 30 THEN inventory_value_cost ELSE 0 END) as value FROM marts.inventory_mart WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) UNION ALL SELECT '31-60 Days', SUM(CASE WHEN days_of_supply BETWEEN 31 AND 60 THEN inventory_value_cost ELSE 0 END) FROM marts.inventory_mart WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) UNION ALL SELECT '61-90 Days', SUM(CASE WHEN days_of_supply BETWEEN 61 AND 90 THEN inventory_value_cost ELSE 0 END) FROM marts.inventory_mart WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) UNION ALL SELECT '91-180 Days', SUM(CASE WHEN days_of_supply BETWEEN 91 AND 180 THEN inventory_value_cost ELSE 0 END) FROM marts.inventory_mart WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) UNION ALL SELECT '180+ Days', SUM(CASE WHEN days_of_supply > 180 THEN inventory_value_cost ELSE 0 END) FROM marts.inventory_mart WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) UNION ALL SELECT 'No Velocity', SUM(CASE WHEN days_of_supply IS NULL THEN inventory_value_cost ELSE 0 END) FROM marts.inventory_mart WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart)",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Dead Stock Detail",
+      "display": "table",
+      "visualization_settings": {
+        "table.show-row-numbers": true,
+        "table.page-size": 20,
+        "table.column-formatting": {
+          "days_of_supply": { "format": "#,##0", "alignment": "right" },
+          "inventory_turnover": { "format": "#,##0.00", "alignment": "right" },
+          "inventory_value_cost": { "format": "$#,##0", "alignment": "right" },
+          "inventory_value_retail": { "format": "$#,##0", "alignment": "right" },
+          "markdown_50_recovery": { "format": "$#,##0", "alignment": "right" },
+          "markdown_70_recovery": { "format": "$#,##0", "alignment": "right" }
+        }
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT product_name, category, brand, store_name, region, quantity_on_hand, days_of_supply, inventory_turnover, inventory_value_cost, inventory_value_retail, unit_cost, unit_price, (inventory_value_retail - inventory_value_cost) as potential_loss, ROUND(inventory_value_retail * 0.5, 2) as markdown_50_recovery, ROUND(inventory_value_retail * 0.3, 2) as markdown_70_recovery, last_sale_date FROM (SELECT im.*, MAX(f.order_date) as last_sale_date FROM marts.inventory_mart im LEFT JOIN fact_sales f ON im.product_id = f.product_id AND im.store_id = f.store_id WHERE im.snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) AND (im.days_of_supply > 180 OR im.inventory_turnover < 0.5 OR im.days_of_supply IS NULL) AND im.quantity_on_hand > 0 GROUP BY im.product_name, im.category, im.brand, im.store_name, im.region, im.quantity_on_hand, im.days_of_supply, im.inventory_turnover, im.inventory_value_cost, im.inventory_value_retail, im.unit_cost, im.unit_price) dead ORDER BY inventory_value_cost DESC",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Transfer Recommendations",
+      "display": "table",
+      "visualization_settings": {
+        "table.show-row-numbers": true,
+        "table.page-size": 20,
+        "table.column-formatting": {
+          "excess_qty": { "format": "#,##0", "alignment": "right" },
+          "deficit_qty": { "format": "#,##0", "alignment": "right" },
+          "suggested_transfer_qty": { "format": "#,##0", "alignment": "right" },
+          "transfer_value": { "format": "$#,##0", "alignment": "right" }
+        }
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "WITH excess AS (SELECT product_id, store_id, store_name, region, quantity_available, days_of_supply, inventory_value_cost FROM marts.inventory_mart WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) AND days_of_supply > 60 AND stock_status = 'IN_STOCK'), deficit AS (SELECT product_id, store_id, store_name, region, quantity_available, days_of_supply, reorder_point FROM marts.inventory_mart WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM marts.inventory_mart) AND days_of_supply BETWEEN 0 AND 14 AND stock_status IN ('LOW_STOCK', 'REORDER_NEEDED', 'OUT_OF_STOCK')) SELECT e.product_id, p.product_name, p.category, e.store_name as from_store, e.region as from_region, e.quantity_available as excess_qty, e.days_of_supply as from_dos, d.store_name as to_store, d.region as to_region, d.quantity_available as deficit_qty, d.days_of_supply as to_dos, LEAST(e.quantity_available, GREATEST(d.reorder_point - d.quantity_available, 0)) as suggested_transfer_qty, e.inventory_value_cost * (LEAST(e.quantity_available, GREATEST(d.reorder_point - d.quantity_available, 0)) / e.quantity_available) as transfer_value FROM excess e JOIN deficit d ON e.product_id = d.product_id AND e.region = d.region JOIN dim_product p ON e.product_id = p.product_id WHERE e.quantity_available > 0 AND d.quantity_available < d.reorder_point ORDER BY transfer_value DESC LIMIT 50",
+          "template-tags": {}
+        }
+      }
+    }
+  ],
+  "dashboard_cards": [
+    { "card_id": 0, "row": 0, "col": 0, "size_x": 2, "size_y": 2 },
+    { "card_id": 1, "row": 0, "col": 2, "size_x": 2, "size_y": 2 },
+    { "card_id": 2, "row": 0, "col": 4, "size_x": 2, "size_y": 2 },
+    { "card_id": 3, "row": 0, "col": 6, "size_x": 2, "size_y": 2 },
+    { "card_id": 4, "row": 0, "col": 8, "size_x": 2, "size_y": 2 },
+    { "card_id": 5, "row": 0, "col": 10, "size_x": 2, "size_y": 2 },
+    { "card_id": 6, "row": 2, "col": 0, "size_x": 4, "size_y": 4 },
+    { "card_id": 7, "row": 2, "col": 4, "size_x": 4, "size_y": 4 },
+    { "card_id": 8, "row": 2, "col": 8, "size_x": 4, "size_y": 4 },
+    { "card_id": 9, "row": 6, "col": 0, "size_x": 12, "size_y": 4 },
+    { "card_id": 10, "row": 10, "col": 0, "size_x": 12, "size_y": 5 },
+    { "card_id": 11, "row": 15, "col": 0, "size_x": 12, "size_y": 5 },
+    { "card_id": 12, "row": 20, "col": 0, "size_x": 6, "size_y": 4 },
+    { "card_id": 13, "row": 20, "col": 6, "size_x": 6, "size_y": 4 },
+    { "card_id": 14, "row": 24, "col": 0, "size_x": 6, "size_y": 4 },
+    { "card_id": 15, "row": 24, "col": 6, "size_x": 6, "size_y": 4 },
+    { "card_id": 16, "row": 28, "col": 0, "size_x": 12, "size_y": 4 }
+  ]
+}

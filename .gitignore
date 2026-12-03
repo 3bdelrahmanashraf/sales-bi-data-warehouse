@@ -1,18 +1,32 @@
-# Byte-compiled / optimized / DLL files
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
 
 # Virtual environments
+.venv/
 venv/
 env/
 ENV/
-.venv/
-
-# Environment files
 .env
-.env.local
-.env.*.local
 
 # IDE
 .vscode/
@@ -21,69 +35,81 @@ ENV/
 *.swo
 *~
 
-# OS
-.DS_Store
-Thumbs.db
+# Jupyter
+.ipynb_checkpoints/
 
-# Data files (gitignored - use data/warehouse/ for exports)
-data/raw/*
-data/processed/*
-data/warehouse/*
-!data/raw/.gitkeep
-!data/processed/.gitkeep
-!data/warehouse/.gitkeep
-
-# Logs
-*.log
-logs/
-
-# Test coverage
-htmlcov/
-.coverage
-.coverage.*
-coverage.xml
-*.cover
+# Testing
 .pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.coverage.*
 
 # dbt
 target/
 dbt_packages/
 logs/
-
-# Airflow
-airflow.cfg
-airflow.db
-airflow-webserver.pid
-
-# Docker
-.docker/
-
-# Jupyter
-.ipynb_checkpoints/
-
-# MLflow
-mlruns/
+dbt.log
 
 # Great Expectations
 great_expectations/uncommitted/
+great_expectations/validations/
+great_expectations/plugins/
+great_expectations/checkpoints/*.yml.bak
+great_expectations/profiling/
+great_expectations/expectations/profiling/
 
-# Temporary files
-*.tmp
-*.temp
-temp/
+# Airflow
+airflow/logs/
+airflow/airflow.cfg
+airflow/airflow.db
+airflow/*.pid
 
-# Build
-dist/
-build/
-*.egg-info/
+# Docker
+docker-compose.override.yml
+.docker/
+
+# Data
+data/raw/
+data/processed/
+*.csv
+*.parquet
+*.xlsx
+*.jsonl
+
+# MLflow
+mlruns/
+mlflow.db
+
+# MinIO
+minio_data/
+
+# Metabase
+metabase.db
+
+# Logs
+*.log
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Backup
+backup/
+
+# Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
 
 # Secrets
 *.pem
 *.key
 *.crt
-secrets/
-
-# Terraform
-*.tfstate
-*.tfstate.*
-.tfplan
+*.p12
+*.pfx
+secrets.yaml
+.env
+.env.local
+.env.*.local

@@ -1,0 +1,77 @@
+{
+  "expectation_suite_name": "mart_suite",
+  "data_asset_type": "postgresql",
+  "expectations": [
+    {
+      "expectation_type": "expect_table_row_count_to_be_between",
+      "kwargs": {
+        "min_value": 1,
+        "max_value": 5000000
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": {
+        "column": "year",
+        "mostly": 1.0
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": {
+        "column": "month",
+        "mostly": 1.0
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_between",
+      "kwargs": {
+        "column": "month",
+        "min_value": 1,
+        "max_value": 12
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_between",
+      "kwargs": {
+        "column": "total_sales_amount",
+        "min_value": 0
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_between",
+      "kwargs": {
+        "column": "total_profit_amount",
+        "min_value": -10000000
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_between",
+      "kwargs": {
+        "column": "overall_profit_margin_pct",
+        "min_value": -100,
+        "max_value": 100
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_in_set",
+      "kwargs": {
+        "column": "stock_status",
+        "value_set": ["IN_STOCK", "LOW_STOCK", "REORDER_NEEDED", "OUT_OF_STOCK"]
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_in_set",
+      "kwargs": {
+        "column": "rfm_segment",
+        "value_set": ["Champions", "Loyal Customers", "New Customers", "At Risk", "Lost", "Potential Loyalists"]
+      }
+    }
+  ],
+  "meta": {
+    "notes": {
+      "format": "markdown",
+      "content": "Data quality expectations for mart layer tables."
+    }
+  }
+}

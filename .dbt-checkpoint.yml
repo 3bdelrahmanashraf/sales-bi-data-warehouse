@@ -1,0 +1,113 @@
+# dbt-checkpoint configuration
+# https://github.com/dbt-checkpoint/dbt-checkpoint
+
+# Global config
+is_test: true
+is_exclude: []
+
+# Check configurations
+check-column-name-contains-underscore:
+  enabled: true
+  severity: warn
+
+check-column-name-length:
+  enabled: true
+  severity: warn
+  max_length: 63
+
+check-model-has-description:
+  enabled: true
+  severity: warn
+
+check-model-has-properties-file:
+  enabled: true
+  severity: warn
+
+check-model-has-tests:
+  enabled: true
+  severity: warn
+
+check-model-name-contains-underscore:
+  enabled: true
+  severity: warn
+
+check-model-name-length:
+  enabled: true
+  severity: warn
+  max_length: 63
+
+check-source-has-description:
+  enabled: true
+  severity: warn
+
+check-source-has-freshness:
+  enabled: true
+  severity: warn
+
+check-source-has-loader:
+  enabled: true
+  severity: warn
+
+check-column-has-description:
+  enabled: true
+  severity: warn
+
+check-column-has-tests:
+  enabled: true
+  severity: warn
+  exclude_columns:
+    - _loaded_at
+    - _source_system
+    - _batch_id
+
+check-unique-not-null-primary-key:
+  enabled: true
+  severity: error
+
+check-for-relative-ref-and-source:
+  enabled: true
+  severity: warn
+
+check-for-unconnected-models:
+  enabled: true
+  severity: warn
+
+check-model-has-unique-key:
+  enabled: true
+  severity: warn
+
+check-script-no-select-star:
+  enabled: true
+  severity: warn
+
+check-script-uses-ref:
+  enabled: true
+  severity: warn
+
+check-source-table-has-columns:
+  enabled: true
+  severity: warn
+
+check-table-name-contains-underscore:
+  enabled: true
+  severity: warn
+
+check-table-name-length:
+  enabled: true
+  severity: warn
+  max_length: 63
+
+# Model configuration
+model:
+  properties:
+    - name
+    - description
+    - columns
+    - tests
+    - config
+    - meta
+
+# Severity levels
+severity:
+  warn: warn
+  error: error

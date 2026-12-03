@@ -1,0 +1,115 @@
+name: dbt CI
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'dbt/**'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'dbt/**'
+
+jobs:
+  dbt-deps:
+    name: dbt deps
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dbt
+        run: pip install dbt-postgres dbt-core
+      - name: Run dbt deps
+        run: dbt deps
+        working-directory: ./dbt
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+
+  dbt-build:
+    name: dbt build
+    needs: dbt-deps
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dbt
+        run: pip install dbt-postgres dbt-core
+      - name: Run dbt deps
+        run: dbt deps
+        working-directory: ./dbt
+      - name: Run dbt build
+        run: dbt build --target ci
+        working-directory: ./dbt
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+
+  dbt-test:
+    name: dbt test
+    needs: dbt-deps
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dbt
+        run: pip install dbt-postgres dbt-core
+      - name: Run dbt deps
+        run: dbt deps
+        working-directory: ./dbt
+      - name: Run dbt test
+        run: dbt test --target ci
+        working-directory: ./dbt
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+
+  dbt-docs:
+    name: dbt docs generate
+    needs: dbt-deps
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dbt
+        run: pip install dbt-postgres dbt-core
+      - name: Run dbt deps
+        run: dbt deps
+        working-directory: ./dbt
+      - name: Run dbt docs generate
+        run: dbt docs generate --target prod
+        working-directory: ./dbt
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+      - name: Upload dbt docs
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbt-docs
+          path: dbt/target/
+          retention-days: 7

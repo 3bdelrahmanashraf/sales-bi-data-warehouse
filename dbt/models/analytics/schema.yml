@@ -1,0 +1,154 @@
+version: 2
+
+models:
+  - name: kpi_snapshots
+    description: "Daily KPI snapshots with revenue, sales, profitability, and customer metrics"
+    columns:
+      - name: date_key
+        description: "Foreign key to dim_date"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+      - name: total_revenue
+        description: "Total revenue for the period"
+        tests:
+          - not_null
+          - expression_is_true: "total_revenue >= 0"
+      - name: total_transactions
+        description: "Total number of transactions"
+        tests:
+          - not_null
+          - expression_is_true: "total_transactions >= 0"
+      - name: avg_order_value
+        description: "Average order value (AOV)"
+        tests:
+          - not_null
+      - name: total_profit
+        description: "Total profit amount"
+      - name: gross_margin_pct
+        description: "Gross margin percentage"
+        tests:
+          - expression_is_true: "gross_margin_pct >= -100 and gross_margin_pct <= 100"
+      - name: unique_customers
+        description: "Number of unique customers"
+        tests:
+          - not_null
+          - expression_is_true: "unique_customers >= 0"
+
+  - name: cohort_analysis
+    description: "Cohort retention analysis with revenue metrics"
+    columns:
+      - name: cohort_month
+        description: "Cohort acquisition month"
+        tests:
+          - not_null
+      - name: activity_month
+        description: "Activity month for cohort"
+        tests:
+          - not_null
+      - name: period_number
+        description: "Period number since cohort start (0 = acquisition month)"
+        tests:
+          - not_null
+          - expression_is_true: "period_number >= 0"
+      - name: cohort_size
+        description: "Total customers in cohort"
+        tests:
+          - not_null
+          - expression_is_true: "cohort_size > 0"
+      - name: active_customers
+        description: "Active customers in period"
+        tests:
+          - not_null
+          - expression_is_true: "active_customers >= 0"
+      - name: retention_pct
+        description: "Retention percentage"
+        tests:
+          - not_null
+          - expression_is_true: "retention_pct >= 0 and retention_pct <= 100"
+      - name: revenue
+        tests:
+          - not_null
+          - expression_is_true: "revenue >= 0"
+      - name: avg_revenue_per_user
+        tests:
+          - not_null
+
+  - name: rfm_segmentation
+    description: "RFM segmentation with customer scores and segments"
+    columns:
+      - name: customer_key
+        description: "Surrogate key"
+        tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: "Natural key from CRM"
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('dim_customer')
+              field: customer_id
+      - name: rfm_score
+        description: "Combined RFM score (111-555)"
+        tests:
+          - not_null
+          - expression_is_true: "rfm_score >= 111 and rfm_score <= 555"
+      - name: rfm_segment
+        description: "RFM segment assignment"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Champions', 'Loyal Customers', 'Potential Loyalists', 'New Customers', 'At Risk', 'Lost']
+      - name: recency_score
+        tests:
+          - accepted_values:
+              values: [1, 2, 3, 4, 5]
+      - name: frequency_score
+        tests:
+          - accepted_values:
+              values: [1, 2, 3, 4, 5]
+      - name: monetary_score
+        tests:
+          - accepted_values:
+              values: [1, 2, 3, 4, 5]
+      - name: recency_days
+        tests:
+          - not_null
+          - expression_is_true: "recency_days >= 0"
+      - name: frequency
+        tests:
+          - not_null
+          - expression_is_true: "frequency > 0"
+      - name: monetary
+        tests:
+          - not_null
+          - expression_is_true: "monetary >= 0"
+
+  - name: forecast_sales
+    description: "Sales forecasts with multiple model predictions"
+    columns:
+      - name: date_key
+        description: "Date key"
+        tests:
+          - not_null
+      - name: actual_sales
+        description: "Actual sales amount"
+        tests:
+          - not_null
+          - expression_is_true: "actual_sales >= 0"
+      - name: ma_7
+        description: "7-day moving average forecast"
+      - name: ma_30
+        description: "30-day moving average forecast"
+      - name: seasonal_forecast
+        description: "Seasonal naive forecast (same period last year)"
+      - name: ses_forecast
+        description: "Simple exponential smoothing forecast"
+      - name: absolute_percentage_error
+        description: "Absolute percentage error for seasonal naive"
+        tests:
+          - expression_is_true: "absolute_percentage_error >= 0"

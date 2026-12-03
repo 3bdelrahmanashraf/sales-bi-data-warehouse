@@ -1,153 +1,183 @@
-.PHONY: help install test lint format clean run-etl run-dbt run-airflow docker-up docker-down docs
+# Makefile for Sales BI Data Warehouse Project
+
+.PHONY: help install test lint format dbt-run dbt-test dbt-docs airflow-up airflow-down docker-up docker-down clean
 
 # Default target
 help:
-	@echo "Data Warehouse Project - Available Commands"
+	@echo "Sales BI Data Warehouse - Available Commands:"
 	@echo ""
 	@echo "Setup:"
-	@echo "  make install          Install Python dependencies"
-	@echo "  make docker-up        Start Docker services (PostgreSQL, Airflow, Metabase)"
-	@echo "  make docker-down      Stop Docker services"
+	@echo "  make install          - Install Python dependencies"
+	@echo "  make docker-up        - Start all Docker services"
+	@echo "  make docker-down      - Stop all Docker services"
 	@echo ""
 	@echo "Development:"
-	@echo "  make format           Format code with black and isort"
-	@echo "  make lint             Run linters (flake8, black check, isort check)"
-	@echo "  make test             Run all tests (unit + integration)"
-	@echo "  make test-unit        Run unit tests only"
-	@echo "  make test-integration Run integration tests only"
-	@echo ""
-	@echo "ETL Pipeline:"
-	@echo "  make run-etl          Run ETL pipeline"
-	@echo "  make run-etl-incremental  Run incremental ETL"
+	@echo "  make test             - Run all tests"
+	@echo "  make lint             - Run linting (flake8, black, isort)"
+	@echo "  make format           - Format code with black and isort"
 	@echo ""
 	@echo "dbt:"
-	@echo "  make run-dbt          Run dbt models (compile + test)"
-	@echo "  make run-dbt-docs     Generate and serve dbt docs"
-	@echo "  make dbt-deps         Install dbt packages"
+	@echo "  make dbt-run          - Run dbt models"
+	@echo "  make dbt-test         - Run dbt tests"
+	@echo "  make dbt-docs         - Generate dbt documentation"
+	@echo "  make dbt-snapshot     - Run dbt snapshots"
 	@echo ""
 	@echo "Airflow:"
-	@echo "  make run-airflow      Start Airflow (requires docker-up)"
+	@echo "  make airflow-up       - Start Airflow services"
+	@echo "  make airflow-down     - Stop Airflow services"
 	@echo ""
-	@echo "Utilities:"
-	@echo "  make clean            Clean build artifacts and caches"
-	@echo "  make docs             Generate documentation"
+	@echo "Data Quality:"
+	@echo "  make ge-validate      - Run Great Expectations validations"
+	@echo ""
+	@echo "Cleanup:"
+	@echo "  make clean            - Clean build artifacts"
 
-# Python and tool paths
-PYTHON := python
-PIP := pip
-DBT := dbt
-
-# Directories
-SRC_DIR := src
-TEST_DIR := tests
-CONFIG_DIR := config
-DOCKER_DIR := docker
+# Python environment
+VENV := .venv
+PYTHON := $(VENV)/bin/python
+PIP := $(VENV)/bin/pip
 
 # Install dependencies
-install:
-	$(PIP) install --upgrade pip
-	$(PIP) install -r $(DOCKER_DIR)/requirements.txt
-	$(PIP) install -e .[dev,dbt,airflow,viz]
+install: $(VENV)/bin/activate
 
-# Docker services
+$(VENV)/bin/activate: requirements.txt
+	python3 -m venv $(VENV)
+	$(PIP) install --upgrade pip
+	$(PIP) install -r requirements.txt
+	$(PIP) install -e .
+
+# Docker commands
 docker-up:
-	docker-compose -f $(DOCKER_DIR)/docker-compose.yml up -d
+	docker-compose up -d
 
 docker-down:
-	docker-compose -f $(DOCKER_DIR)/docker-compose.yml down
+	docker-compose down
 
 docker-logs:
-	docker-compose -f $(DOCKER_DIR)/docker-compose.yml logs -f
+	docker-compose logs -f
 
-# Code formatting
-format:
-	black $(SRC_DIR) $(TEST_DIR) scripts/
-	isort $(SRC_DIR) $(TEST_DIR) scripts/
-
-# Linting
-lint:
-	black --check $(SRC_DIR) $(TEST_DIR) scripts/
-	isort --check-only $(SRC_DIR) $(TEST_DIR) scripts/
-	flake8 $(SRC_DIR) $(TEST_DIR) scripts/
-
-# Testing
-test: test-unit test-integration
-
-test-unit:
-	$(PYTHON) -m pytest $(TEST_DIR)/unit/ -v --cov=$(SRC_DIR) --cov-report=term-missing
-
-test-integration:
-	$(PYTHON) -m pytest $(TEST_DIR)/integration/ -v
-
-test-all:
-	$(PYTHON) -m pytest $(TEST_DIR)/ -v --cov=$(SRC_DIR) --cov-report=html
-
-# ETL Pipeline
-run-etl:
-	$(PYTHON) -m $(SRC_DIR).etl.pipeline --full-refresh
-
-run-etl-incremental:
-	$(PYTHON) -m $(SRC_DIR).etl.pipeline --incremental
-
-# dbt commands
-run-dbt:
-	$(DBT) deps --project-dir $(CONFIG_DIR)
-	$(DBT) run --project-dir $(CONFIG_DIR)
-	$(DBT) test --project-dir $(CONFIG_DIR)
-
-run-dbt-docs:
-	$(DBT) docs generate --project-dir $(CONFIG_DIR)
-	$(DBT) docs serve --project-dir $(CONFIG_DIR) --port 8081
-
-dbt-deps:
-	$(DBT) deps --project-dir $(CONFIG_DIR)
-
-dbt-compile:
-	$(DBT) compile --project-dir $(CONFIG_DIR)
-
-dbt-test:
-	$(DBT) test --project-dir $(CONFIG_DIR)
+docker-ps:
+	docker-compose ps
 
 # Airflow
-run-airflow:
-	@echo "Starting Airflow..."
-	docker-compose -f $(DOCKER_DIR)/docker-compose.yml up -d airflow-webserver airflow-scheduler
+airflow-up:
+	docker-compose up -d airflow-webserver airflow-scheduler airflow-triggerer postgres redis
 
-# Documentation
-docs:
-	$(DBT) docs generate --project-dir $(CONFIG_DIR)
-	@echo "Documentation generated in target/"
+airflow-down:
+	docker-compose stop airflow-webserver airflow-scheduler airflow-triggerer
 
-# Clean
+airflow-logs:
+	docker-compose logs -f airflow-webserver airflow-scheduler
+
+# dbt commands
+dbt-run:
+	docker-compose run --rm dbt dbt run
+
+dbt-test:
+	docker-compose run --rm dbt dbt test
+
+dbt-docs:
+	docker-compose run --rm dbt dbt docs generate
+
+dbt-docs-serve:
+	docker-compose run --rm -p 8080:8080 dbt dbt docs serve --port 8080
+
+dbt-snapshot:
+	docker-compose run --rm dbt dbt snapshot
+
+dbt-source-freshness:
+	docker-compose run --rm dbt dbt source freshness
+
+dbt-deps:
+	docker-compose run --rm dbt dbt deps
+
+dbt-debug:
+	docker-compose run --rm dbt dbt debug
+
+# Great Expectations
+ge-validate:
+	docker-compose run --rm great-expectations great_expectations checkpoint run staging_checkpoint
+	docker-compose run --rm great-expectations great_expectations checkpoint run warehouse_checkpoint
+
+ge-docs:
+	docker-compose run --rm great-expectations great_expectations docs build
+
+# Testing
+test: install
+	$(PYTHON) -m pytest tests/ -v --tb=short
+
+test-unit: install
+	$(PYTHON) -m pytest tests/unit/ -v --tb=short
+
+test-integration: install
+	$(PYTHON) -m pytest tests/integration/ -v --tb=short
+
+test-coverage: install
+	$(PYTHON) -m pytest tests/ --cov=src --cov-report=html --cov-report=term
+
+# Linting and formatting
+lint: install
+	$(PYTHON) -m flake8 src/ tests/
+	$(PYTHON) -m black --check src/ tests/
+	$(PYTHON) -m isort --check-only src/ tests/
+
+format: install
+	$(PYTHON) -m black src/ tests/
+	$(PYTHON) -m isort src/ tests/
+
+# Database
+db-migrate:
+	docker-compose run --rm dbt dbt run-operation migrate
+
+db-seed:
+	docker-compose run --rm dbt dbt seed
+
+# Cleanup
 clean:
-	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
-	find . -type f -name "*.pyc" -delete 2>/dev/null || true
-	find . -type f -name "*.pyo" -delete 2>/dev/null || true
-	find . -type f -name "*.pyd" -delete 2>/dev/null || true
-	find . -type f -name ".coverage" -delete 2>/dev/null || true
-	find . -type d -name "*.egg-info" -exec rm -rf {} + 2>/dev/null || true
-	find . -type d -name ".pytest_cache" -exec rm -rf {} + 2>/dev/null || true
-	find . -type d -name ".mypy_cache" -exec rm -rf {} + 2>/dev/null || true
-	find . -type d -name "htmlcov" -exec rm -rf {} + 2>/dev/null || true
-	rm -rf target/ 2>/dev/null || true
-	rm -rf .dbt/ 2>/dev/null || true
+	rm -rf $(VENV)
+	rm -rf .pytest_cache
+	rm -rf .coverage
+	rm -rf htmlcov
+	rm -rf target
+	rm -rf dbt_packages
+	rm -rf logs
+	docker-compose down -v
 
-# Database initialization
-init-db:
-	$(PYTHON) scripts/init_db.py
+# Full pipeline run
+pipeline: docker-up
+	@echo "Waiting for services to be ready..."
+	sleep 30
+	@make dbt-deps
+	@make dbt-run
+	@make dbt-test
+	@make dbt-snapshot
+	@make dbt-docs
 
-# Load sample data
-load-sample-data:
-	$(PYTHON) scripts/load_sample_data.py
+# Development environment
+dev: docker-up
+	@echo "Development environment started!"
+	@echo "  Airflow UI: http://localhost:8080 (admin/admin)"
+	@echo "  Metabase: http://localhost:3000"
+	@echo "  MLflow: http://localhost:5000"
+	@echo "  MinIO Console: http://localhost:9001 (minioadmin/minioadmin)"
+	@echo "  PgBouncer: localhost:6432"
+	@echo "  PostgreSQL: localhost:5432"
 
-# Validate data
-validate-data:
-	$(PYTHON) scripts/validate_data.py
+# CI simulation
+ci: install lint test dbt-deps dbt-run dbt-test
+	@echo "CI pipeline completed successfully!"
 
-# Backup warehouse
-backup-warehouse:
-	$(PYTHON) scripts/backup_warehouse.py
+# Production deployment
+deploy: docker-up
+	docker-compose run --rm dbt dbt deps
+	docker-compose run --rm dbt dbt run --target prod
+	docker-compose run --rm dbt dbt test --target prod
+	docker-compose run --rm dbt dbt docs generate --target prod
 
-# Check connections
-check-connections:
-	$(PYTHON) scripts/test_connections.py
+# Backup
+backup:
+	docker-compose exec postgres pg_dump -U postgres warehouse > backup/warehouse_$(shell date +%Y%m%d_%H%M%S).sql
+
+restore:
+	@read -p "Enter backup file: " file; \
+	docker-compose exec -T postgres psql -U postgres warehouse < $$file

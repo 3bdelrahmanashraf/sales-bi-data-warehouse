@@ -1,0 +1,125 @@
+version: 2
+
+models:
+  - name: dim_customer
+    description: "Customer dimension with SCD Type 2 history"
+    columns:
+      - name: customer_key
+        description: "Surrogate key"
+        tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: "Natural key from CRM"
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('stg_crm_customers')
+              field: customer_id
+      - name: is_current
+        description: "Current record flag"
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: valid_from
+        description: "Record validity start date"
+        tests:
+          - not_null
+      - name: valid_to
+        description: "Record validity end date (null = current)"
+      - name: segment
+        tests:
+          - accepted_values:
+              values: ['Premium', 'Standard', 'Basic']
+      - name: tier
+        tests:
+          - accepted_values:
+              values: ['Gold', 'Silver', 'Bronze']
+
+  - name: dim_product
+    description: "Product dimension with SCD Type 2 history"
+    columns:
+      - name: product_key
+        tests:
+          - unique
+          - not_null
+      - name: product_id
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('stg_erp_products')
+              field: product_id
+      - name: is_current
+        tests:
+          - not_null
+      - name: category
+        tests:
+          - not_null
+
+  - name: dim_store
+    description: "Store dimension with SCD Type 2 history"
+    columns:
+      - name: store_key
+        tests:
+          - unique
+          - not_null
+      - name: store_id
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('stg_erp_stores')
+              field: store_id
+      - name: is_current
+        tests:
+          - not_null
+      - name: region
+        tests:
+          - not_null
+
+  - name: dim_promotion
+    description: "Promotion dimension with SCD Type 2 history"
+    columns:
+      - name: promotion_key
+        tests:
+          - unique
+          - not_null
+      - name: promotion_id
+        tests:
+          - unique
+          - not_null
+      - name: is_current
+        tests:
+          - not_null
+      - name: promotion_type
+        tests:
+          - accepted_values:
+              values: ['Percentage', 'Fixed', 'BOGO']
+
+  - name: dim_date
+    description: "Date dimension"
+    columns:
+      - name: date_key
+        description: "YYYYMMDD integer key"
+        tests:
+          - unique
+          - not_null
+      - name: date_value
+        tests:
+          - not_null
+      - name: year
+        tests:
+          - not_null
+      - name: month
+        tests:
+          - not_null
+          - expression_is_true: "month >= 1 and month <= 12"
+      - name: day_of_week
+        tests:
+          - expression_is_true: "day_of_week >= 0 and day_of_week <= 6"
+      - name: is_weekend
+        tests:
+          - not_null

@@ -1,0 +1,44 @@
+# dbt profiles configuration
+# Copy this to ~/.dbt/profiles.yml or set DBT_PROFILES_DIR
+
+sales_bi_dw:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('DB_HOST', 'localhost') }}"
+      port: "{{ env_var('DB_PORT', '5432') | int }}"
+      user: "{{ env_var('DB_USER', 'postgres') }}"
+      password: "{{ env_var('DB_PASSWORD', 'postgres') }}"
+      dbname: "{{ env_var('DB_NAME', 'warehouse') }}"
+      schema: staging
+      threads: 4
+      keepalives_idle: 60
+      connect_timeout: 30
+      retries: 3
+
+    prod:
+      type: postgres
+      host: "{{ env_var('DB_HOST', 'localhost') }}"
+      port: "{{ env_var('DB_PORT', '5432') | int }}"
+      user: "{{ env_var('DB_USER', 'postgres') }}"
+      password: "{{ env_var('DB_PASSWORD', 'postgres') }}"
+      dbname: "{{ env_var('DB_NAME', 'warehouse') }}"
+      schema: warehouse
+      threads: 8
+      keepalives_idle: 60
+      connect_timeout: 30
+      retries: 3
+
+    ci:
+      type: postgres
+      host: localhost
+      port: 5432
+      user: postgres
+      password: postgres
+      dbname: warehouse_test
+      schema: staging
+      threads: 2
+      keepalives_idle: 60
+      connect_timeout: 30
+      retries: 1

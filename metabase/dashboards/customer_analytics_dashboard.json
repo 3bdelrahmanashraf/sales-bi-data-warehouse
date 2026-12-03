@@ -1,0 +1,331 @@
+{
+  "name": "Customer Analytics Dashboard",
+  "description": "Deep customer intelligence dashboard for Marketing, CRM, and Customer Success teams. Focuses on RFM segmentation, cohort retention analysis, lifetime value (LTV), and acquisition channel performance.",
+  "parameters": [
+    {
+      "id": "acquisition_year",
+      "name": "Acquisition Year",
+      "type": "category",
+      "target": ["dimension", ["field", "acquisition_year", { "base-type": "type/Integer" }]],
+      "default": { "value": [2024, 2025, 2026] }
+    },
+    {
+      "id": "rfm_segments",
+      "name": "RFM Segments",
+      "type": "category",
+      "target": ["dimension", ["field", "rfm_segment", { "base-type": "type/String" }]],
+      "default": { "value": ["Champions", "Loyal Customers", "Potential Loyalists", "New Customers", "At Risk", "Lost"] }
+    },
+    {
+      "id": "cohort_months",
+      "name": "Cohort Months Back",
+      "type": "number",
+      "target": ["dimension", ["field", "cohort_months", { "base-type": "type/Integer" }]],
+      "default": { "value": 12 }
+    },
+    {
+      "id": "customer_key",
+      "name": "Customer Key",
+      "type": "number",
+      "target": ["dimension", ["field", "customer_key", { "base-type": "type/Integer" }]],
+      "default": { "value": null }
+    }
+  ],
+  "cards": [
+    {
+      "name": "Total Customers",
+      "display": "scalar",
+      "visualization_settings": {
+        "scalar.color": "#2563EB",
+        "scalar.compact": true
+      },
+      "dataset_query": {
+        "type": "query",
+        "query": {
+          "source-table": "analytics.rfm_segmentation",
+          "aggregation": [
+            ["count", ["field", "customer_key", { "base-type": "type/Integer" }]]
+          ]
+        }
+      }
+    },
+    {
+      "name": "Champions %",
+      "display": "scalar",
+      "visualization_settings": {
+        "scalar.color": "#16A34A",
+        "scalar.suffix": "%",
+        "scalar.compact": true
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT ROUND(COUNT(*) FILTER (WHERE rfm_segment = 'Champions') * 100.0 / COUNT(*), 1) as champions_pct FROM analytics.rfm_segmentation",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "At Risk + Lost %",
+      "display": "scalar",
+      "visualization_settings": {
+        "scalar.color": "#DC2626",
+        "scalar.suffix": "%",
+        "scalar.compact": true
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT ROUND(COUNT(*) FILTER (WHERE rfm_segment IN ('At Risk', 'Lost')) * 100.0 / COUNT(*), 1) as at_risk_lost_pct FROM analytics.rfm_segmentation",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Avg RFM Score",
+      "display": "scalar",
+      "visualization_settings": {
+        "scalar.color": "#8B5CF6",
+        "scalar.compact": true
+      },
+      "dataset_query": {
+        "type": "query",
+        "query": {
+          "source-table": "analytics.rfm_segmentation",
+          "aggregation": [
+            ["avg", ["field", "rfm_score", { "base-type": "type/Integer" }]]
+          ]
+        }
+      }
+    },
+    {
+      "name": "Revenue from Champions %",
+      "display": "scalar",
+      "visualization_settings": {
+        "scalar.color": "#F59E0B",
+        "scalar.suffix": "%",
+        "scalar.compact": true
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT ROUND(SUM(monetary) FILTER (WHERE rfm_segment = 'Champions') * 100.0 / SUM(monetary), 1) as champions_revenue_pct FROM analytics.rfm_segmentation",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "RFM Segment Distribution (Treemap)",
+      "display": "table",
+      "visualization_settings": {
+        "table.show-row-numbers": true,
+        "table.column-formatting": {
+          "pct_of_base": { "format": "#,##0.0%", "alignment": "right" },
+          "segment_revenue": { "format": "$#,##0", "alignment": "right" },
+          "avg_monetary": { "format": "$#,##0.00", "alignment": "right" }
+        }
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT rfm_segment, COUNT(*) as customer_count, ROUND(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER (), 1) as pct_of_base, SUM(monetary) as segment_revenue, ROUND(AVG(monetary), 2) as avg_monetary, ROUND(AVG(frequency), 1) as avg_frequency, ROUND(AVG(recency_days), 1) as avg_recency_days FROM analytics.rfm_segmentation WHERE rfm_segment IN ('Champions', 'Loyal Customers', 'Potential Loyalists', 'New Customers', 'At Risk', 'Lost') GROUP BY rfm_segment ORDER BY CASE rfm_segment WHEN 'Champions' THEN 1 WHEN 'Loyal Customers' THEN 2 WHEN 'Potential Loyalists' THEN 3 WHEN 'New Customers' THEN 4 WHEN 'At Risk' THEN 5 WHEN 'Lost' THEN 6 END",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "RFM 3D Scatter",
+      "display": "scatter",
+      "visualization_settings": {
+        "graph.dimensions": ["customer_key"],
+        "graph.metrics": ["recency_days", "frequency", "monetary", "rfm_segment"],
+        "graph.series": {
+          "recency_days": { "type": "scatter", "x": "recency_days", "y": "frequency", "size": "monetary", "color": "rfm_segment" }
+        },
+        "axis.left.format": "#,##0",
+        "axis.bottom.format": "#,##0"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT customer_key, customer_id, rfm_segment, recency_days, frequency, monetary, r_score, f_score, m_score, lifetime_profit, avg_order_value, acquisition_channel FROM analytics.rfm_segmentation",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Cohort Retention Heatmap",
+      "display": "table",
+      "visualization_settings": {
+        "table.show-row-numbers": true,
+        "table.pivot": true,
+        "table.column-formatting": {
+          "retention_pct": { "format": "#,##0.0%", "alignment": "right" }
+        }
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT cr.cohort_month, cr.period_number, cr.cohort_size, cr.active_customers, cr.retention_pct, cr.revenue, cr.avg_revenue_per_user, cr.avg_transactions_per_user FROM analytics.cohort_analysis cr WHERE cr.cohort_month >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '{{cohort_months}} months' AND cr.period_number IN (0, 1, 2, 3, 4, 5, 6, 9, 12) ORDER BY cr.cohort_month, cr.period_number",
+          "template-tags": {
+            "cohort_months": { "type": "number" }
+          }
+        }
+      }
+    },
+    {
+      "name": "Cohort Retention Curves",
+      "display": "line",
+      "visualization_settings": {
+        "graph.dimensions": ["period_number"],
+        "graph.metrics": ["retention_pct"],
+        "graph.series": {
+          "retention_pct": { "type": "line", "group": "cohort_month" }
+        },
+        "axis.left.format": "#,##0.0%",
+        "axis.bottom.format": "#,##0"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT cr.cohort_month, cr.period_number, cr.retention_pct FROM analytics.cohort_analysis cr WHERE cr.cohort_month >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '{{cohort_months}} months' AND cr.period_number IN (0, 1, 2, 3, 4, 5, 6, 9, 12) ORDER BY cr.cohort_month, cr.period_number",
+          "template-tags": {
+            "cohort_months": { "type": "number" }
+          }
+        }
+      }
+    },
+    {
+      "name": "Cohort Revenue Accumulation",
+      "display": "area",
+      "visualization_settings": {
+        "graph.dimensions": ["period_number"],
+        "graph.metrics": ["cumulative_revenue"],
+        "graph.series": {
+          "cumulative_revenue": { "type": "area", "stacked": true, "group": "cohort_month" }
+        },
+        "axis.left.format": "$#,##0"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT cr.cohort_month, cr.period_number, cr.revenue as period_revenue, SUM(cr.revenue) OVER (PARTITION BY cr.cohort_month ORDER BY cr.period_number) as cumulative_revenue, cr.cohort_size, cr.active_customers FROM analytics.cohort_analysis cr WHERE cr.cohort_month >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '{{cohort_months}} months' ORDER BY cr.cohort_month, cr.period_number",
+          "template-tags": {
+            "cohort_months": { "type": "number" }
+          }
+        }
+      }
+    },
+    {
+      "name": "LTV Distribution by Segment (Box Plot)",
+      "display": "boxplot",
+      "visualization_settings": {
+        "graph.dimensions": ["segment"],
+        "graph.metrics": ["ltv"]
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT ca.segment, ca.tier, ca.lifetime_sales as ltv, ca.lifetime_profit, ca.avg_order_value, ca.customer_lifespan_days, ca.acquisition_channel FROM marts.customer_analytics ca WHERE ca.lifetime_sales > 0",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "LTV by Acquisition Channel",
+      "display": "bar",
+      "visualization_settings": {
+        "graph.dimensions": ["acquisition_channel"],
+        "graph.metrics": ["avg_ltv", "customer_count"],
+        "graph.series": {
+          "avg_ltv": { "type": "bar", "color": "#2563EB" },
+          "customer_count": { "type": "line", "axis": "right", "color": "#16A34A" }
+        },
+        "axis.left.format": "$#,##0",
+        "axis.right.format": "#,##0"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT ca.acquisition_channel, COUNT(DISTINCT ca.customer_key) as customer_count, ROUND(AVG(ca.lifetime_sales), 2) as avg_ltv, ROUND(AVG(ca.lifetime_profit), 2) as avg_ltv_profit, ROUND(AVG(ca.avg_order_value), 2) as avg_order_value, ROUND(AVG(ca.customer_lifespan_days) / 30, 1) as avg_lifespan_months, SUM(ca.lifetime_sales) as total_ltv_revenue FROM marts.customer_analytics ca GROUP BY ca.acquisition_channel ORDER BY avg_ltv DESC",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Customer 360 - Profile",
+      "display": "table",
+      "visualization_settings": {
+        "table.show-row-numbers": false,
+        "table.transpose": true
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT ca.customer_key, ca.customer_id, ca.first_name, ca.last_name, ca.email, ca.segment, ca.tier, ca.country, ca.acquisition_channel, ca.acquisition_date, ca.lifetime_transactions, ca.lifetime_quantity, ca.lifetime_sales, ca.lifetime_profit, ca.avg_order_value, ca.customer_lifespan_days, r.recency_days, r.frequency, r.monetary, r.rfm_segment, r.rfm_score, r.r_score, r.f_score, r.m_score, r.last_purchase_date FROM marts.customer_analytics ca LEFT JOIN analytics.rfm_segmentation r ON ca.customer_key = r.customer_key WHERE ca.customer_key = {{customer_key}}",
+          "template-tags": {
+            "customer_key": { "type": "number" }
+          }
+        }
+      }
+    },
+    {
+      "name": "Customer 360 - Purchase Timeline",
+      "display": "table",
+      "visualization_settings": {
+        "table.show-row-numbers": true,
+        "table.page-size": 20,
+        "table.column-formatting": {
+          "sales_amount": { "format": "$#,##0.00", "alignment": "right" },
+          "profit_amount": { "format": "$#,##0.00", "alignment": "right" },
+          "profit_margin_pct": { "format": "#,##0.0%", "alignment": "right" }
+        }
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT f.order_date, f.transaction_number, p.product_name, p.category, p.brand, f.quantity, f.unit_price, f.sales_amount, f.profit_amount, f.profit_margin_pct, st.store_name, st.region, promo.promotion_name, promo.discount_percent FROM fact_sales f JOIN dim_product p ON f.product_key = p.product_key JOIN dim_store st ON f.store_key = st.store_key LEFT JOIN dim_promotion promo ON f.promotion_key = promo.promotion_key WHERE f.customer_key = {{customer_key}} ORDER BY f.order_date DESC LIMIT 100",
+          "template-tags": {
+            "customer_key": { "type": "number" }
+          }
+        }
+      }
+    },
+    {
+      "name": "Channel Cohort Quality",
+      "display": "table",
+      "visualization_settings": {
+        "table.show-row-numbers": true,
+        "table.page-size": 20,
+        "table.column-formatting": {
+          "retention_90d": { "format": "#,##0.0%", "alignment": "right" },
+          "ltv_90d": { "format": "$#,##0.00", "alignment": "right" },
+          "avg_order_value": { "format": "$#,##0.00", "alignment": "right" }
+        }
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT ca.acquisition_channel, DATE_TRUNC('month', ca.acquisition_date) as cohort_month, COUNT(DISTINCT ca.customer_key) as cohort_size, AVG(CASE WHEN r.recency_days <= 90 THEN 1 ELSE 0 END) * 100 as retention_90d, AVG(CASE WHEN DATEDIFF('day', ca.acquisition_date, r.last_purchase_date) <= 90 THEN r.monetary ELSE 0 END) as ltv_90d, AVG(r.avg_order_value) as avg_order_value FROM marts.customer_analytics ca LEFT JOIN analytics.rfm_segmentation r ON ca.customer_key = r.customer_key WHERE ca.acquisition_date >= CURRENT_DATE - INTERVAL '12 months' GROUP BY ca.acquisition_channel, DATE_TRUNC('month', ca.acquisition_date) ORDER BY cohort_month DESC, cohort_size DESC",
+          "template-tags": {}
+        }
+      }
+    }
+  ],
+  "dashboard_cards": [
+    { "card_id": 0, "row": 0, "col": 0, "size_x": 2, "size_y": 2 },
+    { "card_id": 1, "row": 0, "col": 2, "size_x": 2, "size_y": 2 },
+    { "card_id": 2, "row": 0, "col": 4, "size_x": 2, "size_y": 2 },
+    { "card_id": 3, "row": 0, "col": 6, "size_x": 2, "size_y": 2 },
+    { "card_id": 4, "row": 0, "col": 8, "size_x": 2, "size_y": 2 },
+    { "card_id": 5, "row": 2, "col": 0, "size_x": 6, "size_y": 4 },
+    { "card_id": 6, "row": 2, "col": 6, "size_x": 6, "size_y": 4 },
+    { "card_id": 7, "row": 6, "col": 0, "size_x": 12, "size_y": 5 },
+    { "card_id": 8, "row": 11, "col": 0, "size_x": 6, "size_y": 4 },
+    { "card_id": 9, "row": 11, "col": 6, "size_x": 6, "size_y": 4 },
+    { "card_id": 10, "row": 15, "col": 0, "size_x": 6, "size_y": 4 },
+    { "card_id": 11, "row": 15, "col": 6, "size_x": 6, "size_y": 4 },
+    { "card_id": 12, "row": 19, "col": 0, "size_x": 12, "size_y": 4 },
+    { "card_id": 13, "row": 23, "col": 0, "size_x": 12, "size_y": 4 }
+  ]
+}

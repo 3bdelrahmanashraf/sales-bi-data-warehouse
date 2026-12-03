@@ -1,0 +1,340 @@
+{
+  "name": "Sales Performance Dashboard",
+  "description": "Granular sales analysis dashboard for Sales Managers and Regional Directors. Enables drill-down by Product, Store, Region, and Time dimensions with comparative analytics.",
+  "parameters": [
+    {
+      "id": "fiscal_year",
+      "name": "Fiscal Year",
+      "type": "category",
+      "target": ["dimension", ["field", "fiscal_year", { "base-type": "type/Integer" }]],
+      "default": { "value": 2026 }
+    },
+    {
+      "id": "fiscal_month",
+      "name": "Fiscal Month",
+      "type": "category",
+      "target": ["dimension", ["field", "fiscal_month", { "base-type": "type/Integer" }]],
+      "default": { "value": 12 }
+    },
+    {
+      "id": "regions",
+      "name": "Regions",
+      "type": "category",
+      "target": ["dimension", ["field", "region", { "base-type": "type/String" }]],
+      "default": { "value": ["North", "South", "East", "West"] }
+    },
+    {
+      "id": "categories",
+      "name": "Product Categories",
+      "type": "category",
+      "target": ["dimension", ["field", "category", { "base-type": "type/String" }]],
+      "default": { "value": ["Electronics", "Clothing", "Home & Garden", "Sports", "Books"] }
+    }
+  ],
+  "cards": [
+    {
+      "name": "Total Revenue",
+      "display": "scalar",
+      "visualization_settings": {
+        "scalar.color": "#2563EB",
+        "scalar.prefix": "$",
+        "scalar.compact": true
+      },
+      "dataset_query": {
+        "type": "query",
+        "query": {
+          "source-table": "marts.sales_performance",
+          "aggregation": [
+            ["sum", ["field", "total_sales_amount", { "base-type": "type/Float" }]]
+          ],
+          "filter": [
+            ["field", "fiscal_year", { "base-type": "type/Integer" }],
+            "=",
+            { "type": "parameter", "target": ["dimension", ["field", "fiscal_year", { "base-type": "type/Integer" }]] }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Total Units",
+      "display": "scalar",
+      "visualization_settings": {
+        "scalar.color": "#16A34A",
+        "scalar.compact": true
+      },
+      "dataset_query": {
+        "type": "query",
+        "query": {
+          "source-table": "marts.sales_performance",
+          "aggregation": [
+            ["sum", ["field", "total_quantity", { "base-type": "type/Integer" }]]
+          ],
+          "filter": [
+            ["field", "fiscal_year", { "base-type": "type/Integer" }],
+            "=",
+            { "type": "parameter", "target": ["dimension", ["field", "fiscal_year", { "base-type": "type/Integer" }]] }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Avg Order Value",
+      "display": "scalar",
+      "visualization_settings": {
+        "scalar.color": "#F59E0B",
+        "scalar.prefix": "$",
+        "scalar.compact": true
+      },
+      "dataset_query": {
+        "type": "query",
+        "query": {
+          "source-table": "marts.sales_performance",
+          "aggregation": [
+            ["avg", ["field", "avg_transaction_value", { "base-type": "type/Float" }]]
+          ],
+          "filter": [
+            ["field", "fiscal_year", { "base-type": "type/Integer" }],
+            "=",
+            { "type": "parameter", "target": ["dimension", ["field", "fiscal_year", { "base-type": "type/Integer" }]] }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Product Margin %",
+      "display": "scalar",
+      "visualization_settings": {
+        "scalar.color": "#8B5CF6",
+        "scalar.suffix": "%",
+        "scalar.compact": true
+      },
+      "dataset_query": {
+        "type": "query",
+        "query": {
+          "source-table": "marts.sales_performance",
+          "aggregation": [
+            ["avg", ["field", "overall_profit_margin_pct", { "base-type": "type/Float" }]]
+          ],
+          "filter": [
+            ["field", "fiscal_year", { "base-type": "type/Integer" }],
+            "=",
+            { "type": "parameter", "target": ["dimension", ["field", "fiscal_year", { "base-type": "type/Integer" }]] }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Revenue by Category (Time Series)",
+      "display": "area",
+      "visualization_settings": {
+        "graph.dimensions": ["fiscal_month"],
+        "graph.metrics": ["revenue"],
+        "graph.series": {
+          "revenue": { "type": "area", "stacked": true }
+        },
+        "axis.left.format": "$#,##0"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT d.fiscal_year, d.fiscal_month, p.category, SUM(sp.total_sales_amount) as revenue FROM marts.sales_performance sp JOIN dim_date d ON sp.year = d.fiscal_year AND sp.month = d.fiscal_month JOIN dim_product p ON sp.category = p.category WHERE d.fiscal_year = {{fiscal_year}} AND p.category IN ({{categories}}) GROUP BY d.fiscal_year, d.fiscal_month, p.category ORDER BY d.fiscal_year, d.fiscal_month, revenue DESC",
+          "template-tags": {
+            "fiscal_year": { "type": "number" },
+            "categories": { "type": "array" }
+          }
+        }
+      }
+    },
+    {
+      "name": "Top/Bottom 20 Products",
+      "display": "bar",
+      "visualization_settings": {
+        "graph.dimensions": ["product_name", "rank_type"],
+        "graph.metrics": ["revenue"],
+        "graph.series": {
+          "revenue": { "type": "bar" }
+        },
+        "axis.left.format": "$#,##0"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT product_name, category, brand, total_sales_amount as revenue, total_quantity as units, overall_profit_margin_pct as margin, 'Top' as rank_type FROM marts.sales_performance WHERE fiscal_year = {{fiscal_year}} AND fiscal_month = {{fiscal_month}} ORDER BY total_sales_amount DESC LIMIT 20 UNION ALL SELECT product_name, category, brand, total_sales_amount as revenue, total_quantity as units, overall_profit_margin_pct as margin, 'Bottom' as rank_type FROM marts.sales_performance WHERE fiscal_year = {{fiscal_year}} AND fiscal_month = {{fiscal_month}} AND total_sales_amount > 0 ORDER BY total_sales_amount ASC LIMIT 20",
+          "template-tags": {
+            "fiscal_year": { "type": "number" },
+            "fiscal_month": { "type": "number" }
+          }
+        }
+      }
+    },
+    {
+      "name": "Product Performance Matrix (Scatter)",
+      "display": "scatter",
+      "visualization_settings": {
+        "graph.dimensions": ["product_name"],
+        "graph.metrics": ["revenue", "avg_margin", "units"],
+        "graph.series": {
+          "revenue": { "type": "scatter", "x": "revenue", "y": "avg_margin", "size": "units" }
+        },
+        "axis.left.format": "#,##0.0%",
+        "axis.bottom.format": "$#,##0"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT product_name, category, brand, SUM(total_sales_amount) as revenue, SUM(total_quantity) as units, AVG(overall_profit_margin_pct) as avg_margin, COUNT(DISTINCT week_of_year) as weeks_active FROM marts.sales_performance WHERE fiscal_year = {{fiscal_year}} GROUP BY product_name, category, brand HAVING SUM(total_sales_amount) > 1000",
+          "template-tags": {
+            "fiscal_year": { "type": "number" }
+          }
+        }
+      }
+    },
+    {
+      "name": "Region Revenue Map",
+      "display": "bar",
+      "visualization_settings": {
+        "graph.dimensions": ["region", "store_type"],
+        "graph.metrics": ["revenue", "store_count", "revenue_per_store", "avg_margin"],
+        "graph.series": {
+          "revenue": { "type": "bar" },
+          "avg_margin": { "type": "line", "axis": "right" }
+        },
+        "axis.left.format": "$#,##0",
+        "axis.right.format": "#,##0.0%"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT st.region, st.country, st.store_type, SUM(sp.total_sales_amount) as revenue, SUM(sp.total_quantity) as units, COUNT(DISTINCT sp.store_name) as store_count, ROUND(SUM(sp.total_sales_amount) / COUNT(DISTINCT sp.store_name), 0) as revenue_per_store, AVG(sp.overall_profit_margin_pct) as avg_margin FROM marts.sales_performance sp JOIN dim_store st ON sp.region = st.region AND sp.store_type = st.store_type WHERE fiscal_year = {{fiscal_year}} GROUP BY st.region, st.country, st.store_type ORDER BY revenue DESC",
+          "template-tags": {
+            "fiscal_year": { "type": "number" }
+          }
+        }
+      }
+    },
+    {
+      "name": "Store Performance Leaderboard",
+      "display": "table",
+      "visualization_settings": {
+        "table.show-row-numbers": true,
+        "table.page-size": 20,
+        "table.column-formatting": {
+          "revenue": { "format": "$#,##0", "alignment": "right" },
+          "revenue_per_sqft": { "format": "$#,##0.00", "alignment": "right" },
+          "margin": { "format": "#,##0.0%", "alignment": "right" }
+        }
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT store_name, region, store_type, size_sqft, SUM(total_sales_amount) as revenue, SUM(total_quantity) as units, ROUND(SUM(total_sales_amount) / size_sqft, 2) as revenue_per_sqft, AVG(overall_profit_margin_pct) as margin, COUNT(DISTINCT week_of_year) as active_weeks, RANK() OVER (ORDER BY SUM(total_sales_amount) DESC) as revenue_rank, RANK() OVER (ORDER BY ROUND(SUM(total_sales_amount) / size_sqft, 2) DESC) as efficiency_rank FROM marts.sales_performance sp JOIN dim_store st ON sp.store_name = st.store_name WHERE fiscal_year = {{fiscal_year}} GROUP BY store_name, region, store_type, size_sqft ORDER BY revenue DESC",
+          "template-tags": {
+            "fiscal_year": { "type": "number" }
+          }
+        }
+      }
+    },
+    {
+      "name": "Daily Revenue with Moving Averages",
+      "display": "line",
+      "visualization_settings": {
+        "graph.dimensions": ["date_value"],
+        "graph.metrics": ["daily_revenue", "ma_7", "ma_30"],
+        "graph.series": {
+          "daily_revenue": { "type": "line", "color": "#6B7280" },
+          "ma_7": { "type": "line", "color": "#2563EB" },
+          "ma_30": { "type": "line", "color": "#16A34A" }
+        },
+        "axis.left.format": "$#,##0"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT d.date_value, SUM(f.sales_amount) as daily_revenue, AVG(SUM(f.sales_amount)) OVER (ORDER BY d.date_value ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) as ma_7, AVG(SUM(f.sales_amount)) OVER (ORDER BY d.date_value ROWS BETWEEN 29 PRECEDING AND CURRENT ROW) as ma_30 FROM fact_sales f JOIN dim_date d ON f.date_key = d.date_key WHERE d.date_value >= CURRENT_DATE - INTERVAL '90 days' GROUP BY d.date_value ORDER BY d.date_value",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Seasonal Decomposition (Monthly YoY)",
+      "display": "bar",
+      "visualization_settings": {
+        "graph.dimensions": ["fiscal_month"],
+        "graph.metrics": ["monthly_revenue", "yoy_growth"],
+        "graph.series": {
+          "monthly_revenue": { "type": "bar" },
+          "yoy_growth": { "type": "line", "axis": "right" }
+        },
+        "axis.left.format": "$#,##0",
+        "axis.right.format": "#,##0.0%"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT fiscal_year, fiscal_month, SUM(total_sales_amount) as monthly_revenue, LAG(SUM(total_sales_amount)) OVER (PARTITION BY fiscal_month ORDER BY fiscal_year) as prior_year_same_month, ROUND((SUM(total_sales_amount) - LAG(SUM(total_sales_amount)) OVER (PARTITION BY fiscal_month ORDER BY fiscal_year)) / NULLIF(LAG(SUM(total_sales_amount)) OVER (PARTITION BY fiscal_month ORDER BY fiscal_year), 0) * 100, 1) as yoy_growth FROM marts.sales_monthly GROUP BY fiscal_year, fiscal_month ORDER BY fiscal_year, fiscal_month",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Promotion ROI",
+      "display": "table",
+      "visualization_settings": {
+        "table.show-row-numbers": true,
+        "table.page-size": 20,
+        "table.column-formatting": {
+          "promo_revenue": { "format": "$#,##0", "alignment": "right" },
+          "discount_cost": { "format": "$#,##0", "alignment": "right" },
+          "roi": { "format": "#,##0.00", "alignment": "right" },
+          "promo_margin": { "format": "#,##0.0%", "alignment": "right" }
+        }
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT p.promotion_name, p.promotion_type, p.discount_percent, SUM(sp.total_sales_amount) as promo_revenue, SUM(sp.total_discount_amount) as discount_cost, ROUND(SUM(sp.total_sales_amount) / NULLIF(SUM(sp.total_discount_amount), 0), 2) as roi, AVG(sp.overall_profit_margin_pct) as promo_margin FROM marts.sales_performance sp JOIN dim_promotion p ON sp.promotion_key = p.promotion_key WHERE sp.promotion_key != 0 AND sp.fiscal_year = {{fiscal_year}} GROUP BY p.promotion_name, p.promotion_type, p.discount_percent ORDER BY roi DESC",
+          "template-tags": {
+            "fiscal_year": { "type": "number" }
+          }
+        }
+      }
+    },
+    {
+      "name": "Segment Revenue Mix",
+      "display": "area",
+      "visualization_settings": {
+        "graph.dimensions": ["fiscal_month"],
+        "graph.metrics": ["premium", "standard", "basic"],
+        "graph.series": {
+          "premium": { "type": "area", "stacked": true, "color": "#8B5CF6" },
+          "standard": { "type": "area", "stacked": true, "color": "#2563EB" },
+          "basic": { "type": "area", "stacked": true, "color": "#6B7280" }
+        },
+        "axis.left.format": "$#,##0"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT d.fiscal_year, d.fiscal_month, SUM(sp.premium_sales) as premium, SUM(sp.standard_sales) as standard, SUM(sp.basic_sales) as basic FROM marts.sales_performance sp JOIN dim_date d ON sp.year = d.fiscal_year AND sp.month = d.fiscal_month WHERE d.fiscal_year >= {{fiscal_year}} - 1 GROUP BY d.fiscal_year, d.fiscal_month ORDER BY d.fiscal_year, d.fiscal_month",
+          "template-tags": {
+            "fiscal_year": { "type": "number" }
+          }
+        }
+      }
+    }
+  ],
+  "dashboard_cards": [
+    { "card_id": 0, "row": 0, "col": 0, "size_x": 3, "size_y": 2 },
+    { "card_id": 1, "row": 0, "col": 3, "size_x": 3, "size_y": 2 },
+    { "card_id": 2, "row": 0, "col": 6, "size_x": 3, "size_y": 2 },
+    { "card_id": 3, "row": 0, "col": 9, "size_x": 3, "size_y": 2 },
+    { "card_id": 4, "row": 2, "col": 0, "size_x": 12, "size_y": 4 },
+    { "card_id": 5, "row": 6, "col": 0, "size_x": 6, "size_y": 4 },
+    { "card_id": 6, "row": 6, "col": 6, "size_x": 6, "size_y": 4 },
+    { "card_id": 7, "row": 10, "col": 0, "size_x": 6, "size_y": 4 },
+    { "card_id": 8, "row": 10, "col": 6, "size_x": 6, "size_y": 4 },
+    { "card_id": 9, "row": 14, "col": 0, "size_x": 12, "size_y": 4 },
+    { "card_id": 10, "row": 18, "col": 0, "size_x": 12, "size_y": 4 },
+    { "card_id": 11, "row": 22, "col": 0, "size_x": 12, "size_y": 4 }
+  ]
+}
