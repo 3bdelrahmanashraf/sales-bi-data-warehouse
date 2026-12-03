@@ -15,8 +15,9 @@ models:
           - unique
           - not_null
           - relationships:
-              to: ref('stg_crm_customers')
-              field: customer_id
+              arguments:
+                to: ref('stg_crm_customers')
+                field: customer_id
       - name: is_current
         description: "Current record flag"
         tests:
@@ -50,8 +51,9 @@ models:
           - unique
           - not_null
           - relationships:
-              to: ref('stg_erp_products')
-              field: product_id
+              arguments:
+                to: ref('stg_erp_products')
+                field: product_id
       - name: is_current
         tests:
           - not_null
@@ -71,8 +73,9 @@ models:
           - unique
           - not_null
           - relationships:
-              to: ref('stg_erp_stores')
-              field: store_id
+              arguments:
+                to: ref('stg_erp_stores')
+                field: store_id
       - name: is_current
         tests:
           - not_null
@@ -116,10 +119,12 @@ models:
       - name: month
         tests:
           - not_null
-          - expression_is_true: "month >= 1 and month <= 12"
+          - expression_is_true:
+              expression: "month >= 1 and month <= 12"
       - name: day_of_week
         tests:
-          - expression_is_true: "day_of_week >= 0 and day_of_week <= 6"
+          - expression_is_true:
+              expression: "day_of_week >= 0 and day_of_week <= 6"
       - name: is_weekend
         tests:
           - not_null

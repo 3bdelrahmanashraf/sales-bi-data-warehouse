@@ -26,17 +26,17 @@ with historical_sales as (
 -- Simple moving average forecast
 moving_avg_forecast as (
     select
-        d.date_key,
-        d.date_value,
-        d.year,
-        d.month,
-        d.quarter,
+        date_key,
+        date_value,
+        year,
+        month,
+        quarter,
         -- 7-day moving average
-        avg(total_sales) over (order by d.date_value rows between 6 preceding and current row) as ma_7,
+        avg(total_sales) over (order by date_value rows between 6 preceding and current row) as ma_7,
         -- 30-day moving average
-        avg(total_sales) over (order by d.date_value rows between 29 preceding and current row) as ma_30,
-        -- 7-day exponential moving average
-        total_sales * 0.2 + 0.8 * lag(total_sales * 0.2 + 0.8 * lag(total_sales * 0.2 + 0.8 * lag(total_sales * 0.2 + 0.8 * lag(total_sales * 0.2))) over (order by d.date_value)) as ema_7
+        avg(total_sales) over (order by date_value rows between 29 preceding and current row) as ma_30,
+        -- 7-day exponential moving average (simplified)
+        total_sales * 0.2 + 0.8 * lag(total_sales) over (order by date_value) as ema_7
     from historical_sales
 ),
 
@@ -66,19 +66,20 @@ exp_smoothing as (
         month,
         quarter,
         total_sales as actual_sales,
-        -- Simple exponential smoothing alpha=0.3
+        -- Simple exponential smoothing alpha=0.3 (simplified to avoid nested window functions)
+        -- Use running average weighted by recency
         sum(total_sales) over (order by date_key rows between unbounded preceding and current row) * 0.3
-            + 0.7 * lag(sum(total_sales) over (order by date_key rows between unbounded preceding and current row) * 0.3) over (order by date_key) as ses_forecast
+            + 0.7 * sum(total_sales) over (order by date_key rows between unbounded preceding and 1 preceding) * 0.3 as ses_forecast
     from historical_sales
 )
 
 -- Final forecast output (last 90 days actual + 30 day forecast)
 select
-    d.date_key,
-    d.date_value,
-    d.year,
-    d.month,
-    d.quarter,
+    hs.date_key,
+    hs.date_value,
+    hs.year,
+    hs.month,
+    hs.quarter,
     -- Actual
     hs.total_sales as actual_sales,
     hs.total_quantity as actual_quantity,
@@ -97,4 +98,4 @@ from historical_sales hs
 left join moving_avg_forecast ma on hs.date_key = ma.date_key
 left join seasonal_naive sn on hs.date_key = sn.date_key
 left join exp_smoothing es on hs.date_key = es.date_key
-order by d.date_key
+order by hs.date_key

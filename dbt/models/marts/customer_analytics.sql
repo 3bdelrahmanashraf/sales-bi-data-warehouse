@@ -43,7 +43,7 @@ customer_lifetime as (
         min(s.order_date) as first_purchase_date,
         max(s.order_date) as last_purchase_date,
         round(sum(s.sales_amount) / nullif(count(distinct s.transaction_number), 0), 2) as avg_order_value,
-        datediff('day', min(s.order_date), max(s.order_date)) as customer_lifespan_days
+        (max(s.order_date::date) - min(s.order_date::date)) as customer_lifespan_days
     from customer c
     left join sales s on c.customer_key = s.customer_key
     group by c.customer_key, c.customer_id, c.first_name, c.last_name, c.email,
@@ -55,7 +55,7 @@ rfm as (
     select
         customer_key,
         -- Recency: days since last purchase
-        datediff('day', max(order_date), current_date) as recency_days,
+        (current_date - max(order_date::date)) as recency_days,
         -- Frequency: total transactions
         count(distinct transaction_number) as frequency,
         -- Monetary: total sales
@@ -101,7 +101,7 @@ rfm_segments as (
 cohorts as (
     select
         c.customer_key,
-        date_trunc('month', c.acquisition_date) as cohort_month,
+        date_trunc('month', c.acquisition_date::date) as cohort_month,
         c.customer_id,
         c.first_name,
         c.last_name,
@@ -114,11 +114,11 @@ cohorts as (
 cohort_activity as (
     select
         c.cohort_month,
-        date_trunc('month', s.order_date) as activity_month,
+        date_trunc('month', s.order_date::date) as activity_month,
         count(distinct c.customer_key) as active_customers
     from cohorts c
     join sales s on c.customer_key = s.customer_key
-    group by c.cohort_month, date_trunc('month', s.order_date)
+    group by c.cohort_month, date_trunc('month', s.order_date::date)
 ),
 
 cohort_sizes as (

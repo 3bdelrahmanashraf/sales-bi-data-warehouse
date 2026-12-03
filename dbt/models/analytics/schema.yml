@@ -9,18 +9,21 @@ models:
         tests:
           - not_null
           - relationships:
-              to: ref('dim_date')
-              field: date_key
+              arguments:
+                to: ref('dim_date')
+                field: date_key
       - name: total_revenue
         description: "Total revenue for the period"
         tests:
           - not_null
-          - expression_is_true: "total_revenue >= 0"
+          - expression_is_true:
+              expression: "total_revenue >= 0"
       - name: total_transactions
         description: "Total number of transactions"
         tests:
           - not_null
-          - expression_is_true: "total_transactions >= 0"
+          - expression_is_true:
+              expression: "total_transactions >= 0"
       - name: avg_order_value
         description: "Average order value (AOV)"
         tests:
@@ -30,12 +33,14 @@ models:
       - name: gross_margin_pct
         description: "Gross margin percentage"
         tests:
-          - expression_is_true: "gross_margin_pct >= -100 and gross_margin_pct <= 100"
+          - expression_is_true:
+              expression: "gross_margin_pct >= -100 and gross_margin_pct <= 100"
       - name: unique_customers
         description: "Number of unique customers"
         tests:
           - not_null
-          - expression_is_true: "unique_customers >= 0"
+          - expression_is_true:
+              expression: "unique_customers >= 0"
 
   - name: cohort_analysis
     description: "Cohort retention analysis with revenue metrics"
@@ -52,26 +57,31 @@ models:
         description: "Period number since cohort start (0 = acquisition month)"
         tests:
           - not_null
-          - expression_is_true: "period_number >= 0"
+          - expression_is_true:
+              expression: "period_number >= 0"
       - name: cohort_size
         description: "Total customers in cohort"
         tests:
           - not_null
-          - expression_is_true: "cohort_size > 0"
+          - expression_is_true:
+              expression: "cohort_size > 0"
       - name: active_customers
         description: "Active customers in period"
         tests:
           - not_null
-          - expression_is_true: "active_customers >= 0"
+          - expression_is_true:
+              expression: "active_customers >= 0"
       - name: retention_pct
         description: "Retention percentage"
         tests:
           - not_null
-          - expression_is_true: "retention_pct >= 0 and retention_pct <= 100"
+          - expression_is_true:
+              expression: "retention_pct >= 0 and retention_pct <= 100"
       - name: revenue
         tests:
           - not_null
-          - expression_is_true: "revenue >= 0"
+          - expression_is_true:
+              expression: "revenue >= 0"
       - name: avg_revenue_per_user
         tests:
           - not_null
@@ -90,13 +100,15 @@ models:
           - unique
           - not_null
           - relationships:
-              to: ref('dim_customer')
-              field: customer_id
+              arguments:
+                to: ref('dim_customer')
+                field: customer_id
       - name: rfm_score
         description: "Combined RFM score (111-555)"
         tests:
           - not_null
-          - expression_is_true: "rfm_score >= 111 and rfm_score <= 555"
+          - expression_is_true:
+              expression: "rfm_score >= 111 and rfm_score <= 555"
       - name: rfm_segment
         description: "RFM segment assignment"
         tests:
@@ -118,15 +130,18 @@ models:
       - name: recency_days
         tests:
           - not_null
-          - expression_is_true: "recency_days >= 0"
+          - expression_is_true:
+              expression: "recency_days >= 0"
       - name: frequency
         tests:
           - not_null
-          - expression_is_true: "frequency > 0"
+          - expression_is_true:
+              expression: "frequency > 0"
       - name: monetary
         tests:
           - not_null
-          - expression_is_true: "monetary >= 0"
+          - expression_is_true:
+              expression: "monetary >= 0"
 
   - name: forecast_sales
     description: "Sales forecasts with multiple model predictions"
@@ -139,7 +154,8 @@ models:
         description: "Actual sales amount"
         tests:
           - not_null
-          - expression_is_true: "actual_sales >= 0"
+          - expression_is_true:
+              expression: "actual_sales >= 0"
       - name: ma_7
         description: "7-day moving average forecast"
       - name: ma_30
@@ -151,4 +167,5 @@ models:
       - name: absolute_percentage_error
         description: "Absolute percentage error for seasonal naive"
         tests:
-          - expression_is_true: "absolute_percentage_error >= 0"
+          - expression_is_true:
+              expression: "absolute_percentage_error >= 0"

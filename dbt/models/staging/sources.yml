@@ -2,11 +2,11 @@ version: 2
 
 sources:
   - name: crm
-    database: "{{ env_var('CRM_DATABASE', 'crm') }}"
-    schema: public
+    database: "{{ env_var('DB_NAME', 'warehouse') }}"
+    schema: seeds
     tables:
       - name: customers
-        identifier: customers
+        identifier: crm_customers
         description: "CRM customer master data"
         columns:
           - name: customer_id
@@ -20,19 +20,19 @@ sources:
               - not_null
 
       - name: accounts
-        identifier: accounts
+        identifier: crm_accounts
         description: "CRM account master data"
 
       - name: contacts
-        identifier: contacts
+        identifier: crm_contacts
         description: "CRM contact master data"
 
   - name: erp
-    database: "{{ env_var('ERP_DATABASE', 'erp') }}"
-    schema: public
+    database: "{{ env_var('DB_NAME', 'warehouse') }}"
+    schema: seeds
     tables:
       - name: products
-        identifier: products
+        identifier: erp_products
         description: "ERP product master data"
         columns:
           - name: product_id
@@ -41,7 +41,7 @@ sources:
               - not_null
 
       - name: sales_orders
-        identifier: sales_orders
+        identifier: erp_sales_orders
         description: "ERP sales order transactions"
         columns:
           - name: transaction_number
@@ -53,20 +53,20 @@ sources:
               - not_null
 
       - name: inventory
-        identifier: inventory
+        identifier: erp_inventory
         description: "ERP inventory levels"
 
       - name: stores
-        identifier: stores
+        identifier: erp_stores
         description: "ERP store master data"
 
       - name: promotions
-        identifier: promotions
+        identifier: erp_promotions
         description: "ERP promotion master data"
 
   - name: flat_files
-    database: "{{ env_var('FLAT_FILE_DATABASE', 'staging') }}"
-    schema: staging
+    database: "{{ env_var('DB_NAME', 'warehouse') }}"
+    schema: seeds
     tables:
       - name: sales_exports
         identifier: sales_exports

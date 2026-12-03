@@ -12,12 +12,11 @@ with staging as (
     select * from {{ ref('stg_crm_customers') }}
 ),
 
--- Get existing dimension records for SCD2
+{% if is_incremental() %}
+-- Get existing dimension records for SCD2 (incremental runs only)
 existing as (
     select * from {{ this }}
-    {% if is_incremental() %}
     where is_current = true
-    {% endif %}
 ),
 
 -- Identify new and changed records
@@ -37,6 +36,7 @@ changes as (
         s.acquisition_date,
         s.created_at as src_created_at,
         s.updated_at as src_updated_at,
+        current_timestamp as valid_from,
         -- Check if record exists and has changes
         case
             when e.customer_key is null then 'INSERT'
@@ -57,9 +57,7 @@ changes as (
         e.valid_from as existing_valid_from
     from staging s
     left join existing e on s.customer_id = e.customer_id
-    {% if is_incremental() %}
     where s.updated_at > (select max(updated_at) from {{ this }})
-    {% endif %}
 ),
 
 -- Prepare records for insertion
@@ -90,7 +88,7 @@ to_insert as (
 -- Generate surrogate keys
 keyed as (
     select
-        coalesce(max(customer_key), 0) + rn as customer_key,
+        coalesce(max_key, 0) + rn as customer_key,
         customer_id,
         first_name,
         last_name,
@@ -108,7 +106,10 @@ keyed as (
         valid_from,
         valid_to,
         is_current
-    from to_insert, (select coalesce(max(customer_key), 0) as max_key from {{ this }}) mk
+    from to_insert
+    cross join (
+        select coalesce(max(customer_key), 0) as max_key from {{ this }}
+    ) mk
 )
 
 select
@@ -131,8 +132,6 @@ select
     valid_to,
     is_current
 from keyed
-
-{% if is_incremental() %}
 
 union all
 
@@ -160,4 +159,72 @@ from existing e
 join changes c on e.customer_id = c.customer_id
 where c.change_type = 'UPDATE'
 
+{% else %}
+-- Initial load: insert all records as new
+to_insert as (
+    select
+        customer_id,
+        first_name,
+        last_name,
+        email,
+        phone,
+        city,
+        state,
+        country,
+        segment,
+        tier,
+        acquisition_channel,
+        acquisition_date,
+        created_at as src_created_at,
+        updated_at as src_updated_at,
+        current_timestamp as valid_from,
+        null::timestamp as valid_to,
+        true as is_current,
+        row_number() over (order by customer_id) as rn
+    from staging
+),
+
+keyed as (
+    select
+        rn as customer_key,
+        customer_id,
+        first_name,
+        last_name,
+        email,
+        phone,
+        city,
+        state,
+        country,
+        segment,
+        tier,
+        acquisition_channel,
+        acquisition_date,
+        src_created_at as created_at,
+        src_updated_at as updated_at,
+        valid_from,
+        valid_to,
+        is_current
+    from to_insert
+)
+
+select
+    customer_key,
+    customer_id,
+    first_name,
+    last_name,
+    email,
+    phone,
+    city,
+    state,
+    country,
+    segment,
+    tier,
+    acquisition_channel,
+    acquisition_date,
+    created_at,
+    updated_at,
+    valid_from,
+    valid_to,
+    is_current
+from keyed
 {% endif %}

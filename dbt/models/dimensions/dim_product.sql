@@ -12,11 +12,10 @@ with staging as (
     select * from {{ ref('stg_erp_products') }}
 ),
 
+{% if is_incremental() %}
 existing as (
     select * from {{ this }}
-    {% if is_incremental() %}
     where is_current = true
-    {% endif %}
 ),
 
 changes as (
@@ -32,6 +31,7 @@ changes as (
         s.is_active,
         s.created_at as src_created_at,
         s.updated_at as src_updated_at,
+        current_timestamp as valid_from,
         case
             when e.product_key is null then 'INSERT'
             when e.product_name != s.product_name
@@ -47,9 +47,7 @@ changes as (
         e.product_key as existing_key
     from staging s
     left join existing e on s.product_id = e.product_id
-    {% if is_incremental() %}
     where s.updated_at > (select max(updated_at) from {{ this }})
-    {% endif %}
 ),
 
 to_insert as (
@@ -75,7 +73,7 @@ to_insert as (
 
 keyed as (
     select
-        coalesce(max(product_key), 0) + rn as product_key,
+        coalesce(max_key, 0) + rn as product_key,
         product_id,
         product_name,
         category,
@@ -90,7 +88,10 @@ keyed as (
         valid_from,
         valid_to,
         is_current
-    from to_insert, (select coalesce(max(product_key), 0) as max_key from {{ this }}) mk
+    from to_insert
+    cross join (
+        select coalesce(max(product_key), 0) as max_key from {{ this }}
+    ) mk
 )
 
 select
@@ -110,8 +111,6 @@ select
     valid_to,
     is_current
 from keyed
-
-{% if is_incremental() %}
 
 union all
 
@@ -135,4 +134,62 @@ from existing e
 join changes c on e.product_id = c.product_id
 where c.change_type = 'UPDATE'
 
+{% else %}
+to_insert as (
+    select
+        product_id,
+        product_name,
+        category,
+        subcategory,
+        brand,
+        sku,
+        unit_cost,
+        unit_price,
+        is_active,
+        created_at as src_created_at,
+        updated_at as src_updated_at,
+        current_timestamp as valid_from,
+        null::timestamp as valid_to,
+        true as is_current,
+        row_number() over (order by product_id) as rn
+    from staging
+),
+
+keyed as (
+    select
+        rn as product_key,
+        product_id,
+        product_name,
+        category,
+        subcategory,
+        brand,
+        sku,
+        unit_cost,
+        unit_price,
+        is_active,
+        src_created_at as created_at,
+        src_updated_at as updated_at,
+        valid_from,
+        valid_to,
+        is_current
+    from to_insert
+)
+
+select
+    product_key,
+    product_id,
+    product_name,
+    category,
+    subcategory,
+    brand,
+    sku,
+    unit_cost,
+    unit_price,
+    is_active,
+    created_at,
+    updated_at,
+    valid_from,
+    valid_to,
+    is_current
+from keyed
 {% endif %}

@@ -35,7 +35,7 @@ cohorts as (
         c.country,
         c.acquisition_channel,
         c.acquisition_date,
-        date_trunc('month', c.acquisition_date) as cohort_month,
+        date_trunc('month', c.acquisition_date::date) as cohort_month,
         c.customer_id as cohort_id
     from customer c
 ),
@@ -44,14 +44,14 @@ cohorts as (
 cohort_activity as (
     select
         c.cohort_month,
-        date_trunc('month', s.order_date) as activity_month,
+        date_trunc('month', s.order_date::date) as activity_month,
         count(distinct c.customer_key) as active_customers,
         sum(s.sales_amount) as revenue,
         sum(s.quantity) as total_quantity,
         count(distinct s.transaction_number) as transactions
     from cohorts c
     join sales s on c.customer_key = s.customer_key
-    group by c.cohort_month, date_trunc('month', s.order_date)
+    group by c.cohort_month, date_trunc('month', s.order_date::date)
 ),
 
 cohort_sizes as (
@@ -102,7 +102,7 @@ cohort_lifetime as (
         min(s.order_date) as first_purchase_date,
         max(s.order_date) as last_purchase_date,
         round(sum(s.sales_amount) / nullif(count(distinct s.transaction_number), 0), 2) as avg_order_value,
-        datediff('day', min(s.order_date), max(s.order_date)) as customer_lifespan_days
+        (max(s.order_date::date) - min(s.order_date::date)) as customer_lifespan_days
     from cohorts c
     left join sales s on c.customer_key = s.customer_key
     group by c.cohort_month, c.customer_key, c.customer_id, c.first_name, c.last_name,

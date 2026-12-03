@@ -35,11 +35,8 @@ customer_rfm as (
         c.country,
         c.acquisition_channel,
         c.acquisition_date,
-        -- Recency: days since last purchase
-        (select max(order_date) from sales s2 where s2.customer_key = s.customer_key) as last_purchase_date,
-        (select max(order_date) from sales s2 where s2.customer_key = s.customer_key) as last_order_date,
-        -- Use the maximum date in the warehouse as reference
-        (select max(order_date) from sales) as reference_date,
+        max(s.order_date::date) as last_purchase_date,
+        max(s.order_date::date) as last_order_date,
         -- Frequency: total transactions
         count(distinct s.transaction_number) as frequency,
         -- Monetary: total revenue
@@ -49,30 +46,32 @@ customer_rfm as (
         -- Avg order value
         round(sum(s.sales_amount) / nullif(count(distinct s.transaction_number), 0), 2) as avg_order_value,
         -- First purchase
-        min(s.order_date) as first_purchase_date,
+        min(s.order_date::date) as first_purchase_date,
         -- Lifetime days
-        datediff('day', min(s.order_date), max(s.order_date)) as customer_lifespan_days
+        (max(s.order_date::date) - min(s.order_date::date)) as customer_lifespan_days
     from {{ ref('dim_customer') }} c
     join sales s on c.customer_key = s.customer_key
     group by c.customer_key, c.customer_id, c.first_name, c.last_name, c.email,
              c.segment, c.tier, c.country, c.acquisition_channel, c.acquisition_date
 ),
 
+-- Reference date (max order date in warehouse)
+reference as (
+    select max(order_date::date) as reference_date from sales
+),
+
 -- Calculate RFM components
 rfm_components as (
     select
-        *,
+        cr.*,
         -- Recency: days since last purchase
-        (reference_date - last_purchase_date) as recency_days,
-        -- Frequency: already calculated
-        -- Monetary: already calculated
+        (r.reference_date - cr.last_purchase_date) as recency_days,
         -- Percentile-based scoring (quintiles)
-        ntile(5) over (order by recency_days desc) as recency_score,  -- Lower recency = better score
-        ntile(5) over (order by frequency asc) as frequency_score,
-        ntile(5) over (order by monetary asc) as monetary_score
-    from (
-        select *, (select max(order_date) from sales) as reference_date from customer_rfm
-    ) sub
+        ntile(5) over (order by (r.reference_date - cr.last_purchase_date) desc) as recency_score,  -- Lower recency = better score
+        ntile(5) over (order by cr.frequency asc) as frequency_score,
+        ntile(5) over (order by cr.monetary asc) as monetary_score
+    from customer_rfm cr
+    cross join reference r
 ),
 
 -- Calculate RFM score and segment

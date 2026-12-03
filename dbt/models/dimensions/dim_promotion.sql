@@ -12,11 +12,10 @@ with staging as (
     select * from {{ ref('stg_erp_promotions') }}
 ),
 
+{% if is_incremental() %}
 existing as (
     select * from {{ this }}
-    {% if is_incremental() %}
     where is_current = true
-    {% endif %}
 ),
 
 changes as (
@@ -31,6 +30,7 @@ changes as (
         s.is_active,
         s.created_at as src_created_at,
         s.updated_at as src_updated_at,
+        current_timestamp as valid_from,
         case
             when e.promotion_key is null then 'INSERT'
             when e.promotion_name != s.promotion_name
@@ -46,9 +46,7 @@ changes as (
         e.promotion_key as existing_key
     from staging s
     left join existing e on s.promotion_id = e.promotion_id
-    {% if is_incremental() %}
     where s.updated_at > (select max(updated_at) from {{ this }})
-    {% endif %}
 ),
 
 to_insert as (
@@ -73,7 +71,7 @@ to_insert as (
 
 keyed as (
     select
-        coalesce(max(promotion_key), 0) + rn as promotion_key,
+        coalesce(max_key, 0) + rn as promotion_key,
         promotion_id,
         promotion_name,
         promotion_type,
@@ -87,7 +85,10 @@ keyed as (
         valid_from,
         valid_to,
         is_current
-    from to_insert, (select coalesce(max(promotion_key), 0) as max_key from {{ this }}) mk
+    from to_insert
+    cross join (
+        select coalesce(max(promotion_key), 0) as max_key from {{ this }}
+    ) mk
 )
 
 select
@@ -106,8 +107,6 @@ select
     valid_to,
     is_current
 from keyed
-
-{% if is_incremental() %}
 
 union all
 
@@ -130,4 +129,59 @@ from existing e
 join changes c on e.promotion_id = c.promotion_id
 where c.change_type = 'UPDATE'
 
+{% else %}
+to_insert as (
+    select
+        promotion_id,
+        promotion_name,
+        promotion_type,
+        discount_percent,
+        discount_amount,
+        start_date,
+        end_date,
+        is_active,
+        created_at as src_created_at,
+        updated_at as src_updated_at,
+        current_timestamp as valid_from,
+        null::timestamp as valid_to,
+        true as is_current,
+        row_number() over (order by promotion_id) as rn
+    from staging
+),
+
+keyed as (
+    select
+        rn as promotion_key,
+        promotion_id,
+        promotion_name,
+        promotion_type,
+        discount_percent,
+        discount_amount,
+        start_date,
+        end_date,
+        is_active,
+        src_created_at as created_at,
+        src_updated_at as updated_at,
+        valid_from,
+        valid_to,
+        is_current
+    from to_insert
+)
+
+select
+    promotion_key,
+    promotion_id,
+    promotion_name,
+    promotion_type,
+    discount_percent,
+    discount_amount,
+    start_date,
+    end_date,
+    is_active,
+    created_at,
+    updated_at,
+    valid_from,
+    valid_to,
+    is_current
+from keyed
 {% endif %}

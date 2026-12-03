@@ -22,29 +22,33 @@ models:
         tests:
           - not_null
           - relationships:
-              to: ref('dim_date')
-              field: date_key
+              arguments:
+                to: ref('dim_date')
+                field: date_key
       - name: customer_key
         description: "Foreign key to dim_customer"
         tests:
           - not_null
           - relationships:
-              to: ref('dim_customer')
-              field: customer_key
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
       - name: product_key
         description: "Foreign key to dim_product"
         tests:
           - not_null
           - relationships:
-              to: ref('dim_product')
-              field: product_key
+              arguments:
+                to: ref('dim_product')
+                field: product_key
       - name: store_key
         description: "Foreign key to dim_store"
         tests:
           - not_null
           - relationships:
-              to: ref('dim_store')
-              field: store_key
+              arguments:
+                to: ref('dim_store')
+                field: store_key
       - name: promotion_key
         description: "Foreign key to dim_promotion (-1 = no promotion)"
         tests:
@@ -53,25 +57,30 @@ models:
         description: "Quantity sold"
         tests:
           - not_null
-          - expression_is_true: "quantity > 0"
+          - expression_is_true:
+              expression: "quantity > 0"
       - name: unit_price
         description: "Unit selling price"
         tests:
           - not_null
-          - expression_is_true: "unit_price >= 0"
+          - expression_is_true:
+              expression: "unit_price >= 0"
       - name: sales_amount
         description: "Total sales amount"
         tests:
           - not_null
-          - expression_is_true: "sales_amount >= 0"
+          - expression_is_true:
+              expression: "sales_amount >= 0"
       - name: cost_amount
         description: "Total cost amount"
         tests:
           - not_null
-          - expression_is_true: "cost_amount >= 0"
+          - expression_is_true:
+              expression: "cost_amount >= 0"
       - name: profit_amount
         description: "Profit amount (sales - cost)"
       - name: profit_margin_pct
         description: "Profit margin percentage"
         tests:
-          - expression_is_true: "profit_margin_pct >= -100 and profit_margin_pct <= 100"
+          - expression_is_true:
+              expression: "profit_margin_pct >= -100 and profit_margin_pct <= 100"

@@ -1,0 +1,33 @@
+version: 2
+
+seeds:
+  - name: crm_customers
+    config:
+      materialized: seed
+  - name: crm_accounts
+    config:
+      materialized: seed
+  - name: crm_contacts
+    config:
+      materialized: seed
+  - name: erp_products
+    config:
+      materialized: seed
+  - name: erp_sales_orders
+    config:
+      materialized: seed
+  - name: erp_inventory
+    config:
+      materialized: seed
+  - name: erp_stores
+    config:
+      materialized: seed
+  - name: erp_promotions
+    config:
+      materialized: seed
+  - name: sales_exports
+    config:
+      materialized: seed
+  - name: inventory_snapshots
+    config:
+      materialized: seed

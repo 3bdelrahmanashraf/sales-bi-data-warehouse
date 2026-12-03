@@ -11,7 +11,15 @@ with inventory_snapshots as (
 ),
 
 product as (
-    select product_key, product_id, product_name, category, subcategory, brand, unit_cost, unit_price
+    select
+        product_key,
+        product_id,
+        product_name,
+        category,
+        subcategory,
+        brand,
+        unit_cost::numeric as unit_cost,
+        unit_price::numeric as unit_price
     from {{ ref('dim_product') }}
     where is_current = true
 ),
@@ -23,7 +31,7 @@ store as (
 ),
 
 date as (
-    select date_key, year, month, quarter
+    select date_key, date_value, year, month, quarter
     from {{ ref('dim_date') }}
 ),
 
@@ -37,11 +45,13 @@ latest_inventory as (
         snapshot_date,
         product_id,
         store_id,
-        quantity_on_hand,
-        quantity_allocated,
-        quantity_available,
-        reorder_point,
-        reorder_quantity
+        quantity_on_hand::int as quantity_on_hand,
+        quantity_allocated::int as quantity_allocated,
+        quantity_available::int as quantity_available,
+        -- Compute reorder point as 20% of quantity on hand (or minimum 10)
+        greatest(quantity_on_hand::numeric * 0.2, 10)::int as reorder_point,
+        -- Compute reorder quantity as 50% of quantity on hand (or minimum 20)
+        greatest(quantity_on_hand::numeric * 0.5, 20)::int as reorder_quantity
     from inventory_snapshots
     order by product_id, store_id, snapshot_date desc
 ),
@@ -49,14 +59,16 @@ latest_inventory as (
 -- Sales velocity (last 30 days)
 sales_velocity as (
     select
-        product_id,
-        store_id,
-        sum(quantity) as total_sold_30d,
-        count(distinct order_date) as days_with_sales,
-        round(sum(quantity) / nullif(count(distinct order_date), 0), 2) as avg_daily_sales
-    from sales
-    where order_date >= current_date - interval '30 days'
-    group by product_id, store_id
+        p.product_id,
+        st.store_id,
+        sum(s.quantity) as total_sold_30d,
+        count(distinct s.order_date) as days_with_sales,
+        round(sum(s.quantity) / nullif(count(distinct s.order_date), 0), 2) as avg_daily_sales
+    from sales s
+    join {{ ref('dim_product') }} p on s.product_key = p.product_key
+    join {{ ref('dim_store') }} st on s.store_key = st.store_key
+    where s.order_date::date >= current_date - interval '30 days'
+    group by p.product_id, st.store_id
 ),
 
 -- Combine all

@@ -8,7 +8,14 @@
     )
 }}
 
-with daily_kpis as (
+with max_date as (
+    {% if is_incremental() %}
+    select max(order_date)::date as max_dt from {{ ref('fact_sales') }}
+    {% else %}
+    select null::date as max_dt
+    {% endif %}
+),
+daily_kpis as (
     select
         -- Date dimension
         d.date_key,
@@ -48,8 +55,9 @@ with daily_kpis as (
 
     from {{ ref('fact_sales') }} f
     left join {{ ref('dim_date') }} d on f.date_key = d.date_key
+    cross join max_date md
     {% if is_incremental() %}
-    where f.order_date >= (select max(order_date) from {{ this }}) - interval '7 days'
+    where f.order_date::date >= md.max_dt - interval '7 days'
     {% endif %}
     group by d.date_key, d.year, d.month, d.quarter, d.week_of_year, d.day_of_week_monday
 )

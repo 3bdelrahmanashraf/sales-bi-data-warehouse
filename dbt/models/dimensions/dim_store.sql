@@ -12,11 +12,10 @@ with staging as (
     select * from {{ ref('stg_erp_stores') }}
 ),
 
+{% if is_incremental() %}
 existing as (
     select * from {{ this }}
-    {% if is_incremental() %}
     where is_current = true
-    {% endif %}
 ),
 
 changes as (
@@ -33,6 +32,7 @@ changes as (
         s.store_type,
         s.created_at as src_created_at,
         s.updated_at as src_updated_at,
+        current_timestamp as valid_from,
         case
             when e.store_key is null then 'INSERT'
             when e.store_name != s.store_name
@@ -45,12 +45,11 @@ changes as (
             then 'UPDATE'
             else 'UNCHANGED'
         end as change_type,
-        e.store_key as existing_key
+        e.store_key as existing_key,
+        e.valid_from as existing_valid_from
     from staging s
     left join existing e on s.store_id = e.store_id
-    {% if is_incremental() %}
     where s.updated_at > (select max(updated_at) from {{ this }})
-    {% endif %}
 ),
 
 to_insert as (
@@ -77,7 +76,7 @@ to_insert as (
 
 keyed as (
     select
-        coalesce(max(store_key), 0) + rn as store_key,
+        coalesce(max_key, 0) + rn as store_key,
         store_id,
         store_name,
         region,
@@ -93,7 +92,10 @@ keyed as (
         valid_from,
         valid_to,
         is_current
-    from to_insert, (select coalesce(max(store_key), 0) as max_key from {{ this }}) mk
+    from to_insert
+    cross join (
+        select coalesce(max(store_key), 0) as max_key from {{ this }}
+    ) mk
 )
 
 select
@@ -114,8 +116,6 @@ select
     valid_to,
     is_current
 from keyed
-
-{% if is_incremental() %}
 
 union all
 
@@ -140,4 +140,65 @@ from existing e
 join changes c on e.store_id = c.store_id
 where c.change_type = 'UPDATE'
 
+{% else %}
+to_insert as (
+    select
+        store_id,
+        store_name,
+        region,
+        country,
+        city,
+        manager,
+        address,
+        open_date,
+        size_sqft,
+        store_type,
+        created_at as src_created_at,
+        updated_at as src_updated_at,
+        current_timestamp as valid_from,
+        null::timestamp as valid_to,
+        true as is_current,
+        row_number() over (order by store_id) as rn
+    from staging
+),
+
+keyed as (
+    select
+        rn as store_key,
+        store_id,
+        store_name,
+        region,
+        country,
+        city,
+        manager,
+        address,
+        open_date,
+        size_sqft,
+        store_type,
+        src_created_at as created_at,
+        src_updated_at as updated_at,
+        valid_from,
+        valid_to,
+        is_current
+    from to_insert
+)
+
+select
+    store_key,
+    store_id,
+    store_name,
+    region,
+    country,
+    city,
+    manager,
+    address,
+    open_date,
+    size_sqft,
+    store_type,
+    created_at,
+    updated_at,
+    valid_from,
+    valid_to,
+    is_current
+from keyed
 {% endif %}

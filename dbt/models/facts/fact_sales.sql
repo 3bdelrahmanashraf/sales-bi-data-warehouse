@@ -16,7 +16,7 @@
 with sales_staging as (
     select * from {{ ref('stg_erp_sales') }}
     {% if is_incremental() %}
-    where order_date >= (select max(order_date) from {{ this }}) - interval '{{ var("incremental_lookback_days") }} days'
+    where order_date::date >= (select max(order_date)::date from {{ this }}) - interval '{{ var("incremental_lookback_days") }} days'
     {% endif %}
 ),
 
@@ -61,7 +61,7 @@ enriched as (
         st.store_key,
         coalesce(pr.promotion_key, {{ var('unknown_member_key') }}) as promotion_key,
         d.date_key,
-        s.quantity,
+        s.quantity::int as quantity,
         s.unit_price,
         s.discount_amount,
         s.sales_amount,
@@ -80,13 +80,14 @@ enriched as (
     left join product_dim p on s.product_id = p.product_id
     left join store_dim st on s.store_id = st.store_id
     left join promotion_dim pr on s.promotion_id = pr.promotion_id
-    left join date_dim d on s.order_date = d.date_value
+    left join date_dim d on s.order_date::date = d.date_value
 ),
 
--- Generate surrogate key
+{% if is_incremental() %}
+-- Generate surrogate key for incremental run
 keyed as (
     select
-        coalesce(max(sales_key), 0) + row_number() over (order by transaction_number, line_number) as sales_key,
+        coalesce(max_key, 0) + row_number() over (order by transaction_number, line_number) as sales_key,
         transaction_number,
         line_number,
         order_date,
@@ -105,7 +106,39 @@ keyed as (
         created_at,
         updated_at,
         loaded_at
-    from enriched, (select coalesce(max(sales_key), 0) as max_key from {{ this }}) mk
+    from enriched
+    cross join (
+        select coalesce(max(sales_key), 0) as max_key from {{ this }}
+    ) mk
 )
 
 select * from keyed
+
+{% else %}
+-- Initial load: generate surrogate keys starting from 1
+keyed as (
+    select
+        row_number() over (order by transaction_number, line_number) as sales_key,
+        transaction_number,
+        line_number,
+        order_date,
+        customer_key,
+        product_key,
+        store_key,
+        promotion_key,
+        date_key,
+        quantity,
+        unit_price,
+        discount_amount,
+        sales_amount,
+        cost_amount,
+        profit_amount,
+        profit_margin_pct,
+        created_at,
+        updated_at,
+        loaded_at
+    from enriched
+)
+
+select * from keyed
+{% endif %}

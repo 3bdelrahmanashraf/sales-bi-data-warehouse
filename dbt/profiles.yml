@@ -11,7 +11,7 @@ sales_bi_dw:
       user: "{{ env_var('DB_USER', 'postgres') }}"
       password: "{{ env_var('DB_PASSWORD', 'postgres') }}"
       dbname: "{{ env_var('DB_NAME', 'warehouse') }}"
-      schema: staging
+      schema: ""
       threads: 4
       keepalives_idle: 60
       connect_timeout: 30

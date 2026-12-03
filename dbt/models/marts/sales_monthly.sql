@@ -11,12 +11,12 @@ with sales as (
 ),
 
 date as (
-    select date_key, year, month, quarter
+    select date_key, date_value, year, month, quarter
     from {{ ref('dim_date') }}
 ),
 
 customer as (
-    select customer_key, segment, tier, country, acquisition_channel
+    select customer_key, segment, tier, country, acquisition_channel, acquisition_date
     from {{ ref('dim_customer') }}
     where is_current = true
 ),
@@ -62,8 +62,8 @@ select
     count(distinct case when c.acquisition_channel = 'Email' then f.customer_key end) as email_customers,
 
     -- New vs returning customers
-    count(distinct case when date_trunc('month', f.order_date) = date_trunc('month', c.acquisition_date) then f.customer_key end) as new_customers,
-    count(distinct case when date_trunc('month', f.order_date) > date_trunc('month', c.acquisition_date) then f.customer_key end) as returning_customers,
+    count(distinct case when date_trunc('month', f.order_date::date) = date_trunc('month', c.acquisition_date::date) then f.customer_key end) as new_customers,
+    count(distinct case when date_trunc('month', f.order_date::date) > date_trunc('month', c.acquisition_date::date) then f.customer_key end) as returning_customers,
 
     -- Product metrics
     count(distinct f.product_key) as unique_products,
