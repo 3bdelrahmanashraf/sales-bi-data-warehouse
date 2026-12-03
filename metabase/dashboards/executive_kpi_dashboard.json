@@ -1,0 +1,266 @@
+{
+  "name": "Executive KPI Dashboard",
+  "description": "High-level executive summary dashboard showing key business health metrics across Revenue, Sales, Profitability, and Customer dimensions. Designed for C-suite and VP-level consumption.",
+  "parameters": [
+    {
+      "id": "fiscal_year",
+      "name": "Fiscal Year",
+      "type": "category",
+      "target": ["dimension", ["field", "fiscal_year", { "base-type": "type/Integer" }]],
+      "default": { "value": 2026 }
+    },
+    {
+      "id": "fiscal_month",
+      "name": "Fiscal Month",
+      "type": "category",
+      "target": ["dimension", ["field", "fiscal_month", { "base-type": "type/Integer" }]],
+      "default": { "value": 12 }
+    },
+    {
+      "id": "comparison_period",
+      "name": "Comparison Period",
+      "type": "category",
+      "target": ["dimension", ["field", "comparison_period", { "base-type": "type/String" }]],
+      "default": { "value": "prior_month" }
+    }
+  ],
+  "cards": [
+    {
+      "name": "Total Revenue (Current Month)",
+      "display": "scalar",
+      "visualization_settings": {
+        "scalar.color": "#16A34A",
+        "scalar.prefix": "$",
+        "scalar.suffix": "",
+        "scalar.compact": true
+      },
+      "dataset_query": {
+        "type": "query",
+        "query": {
+          "source-table": "analytics.kpi_snapshots",
+          "aggregation": [
+            ["sum", ["field", "total_revenue", { "base-type": "type/Float" }]]
+          ],
+          "filter": [
+            ["field", "fiscal_year", { "base-type": "type/Integer" }],
+            "=",
+            { "type": "parameter", "target": ["dimension", ["field", "fiscal_year", { "base-type": "type/Integer" }]] }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Gross Profit Margin",
+      "display": "gauge",
+      "visualization_settings": {
+        "gauge.min": 0,
+        "gauge.max": 50,
+        "gauge.units": { "prefix": "", "suffix": "%" },
+        "gauge.zones": [
+          { "min": 0, "max": 25, "color": "#DC2626" },
+          { "min": 25, "max": 35, "color": "#F59E0B" },
+          { "min": 35, "max": 50, "color": "#16A34A" }
+        ]
+      },
+      "dataset_query": {
+        "type": "query",
+        "query": {
+          "source-table": "analytics.kpi_snapshots",
+          "aggregation": [
+            ["avg", ["field", "gross_margin_pct", { "base-type": "type/Float" }]]
+          ],
+          "filter": [
+            ["field", "fiscal_year", { "base-type": "type/Integer" }],
+            "=",
+            { "type": "parameter", "target": ["dimension", ["field", "fiscal_year", { "base-type": "type/Integer" }]] }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Total Transactions",
+      "display": "scalar",
+      "visualization_settings": {
+        "scalar.color": "#2563EB",
+        "scalar.prefix": "",
+        "scalar.suffix": "",
+        "scalar.compact": true
+      },
+      "dataset_query": {
+        "type": "query",
+        "query": {
+          "source-table": "analytics.kpi_snapshots",
+          "aggregation": [
+            ["sum", ["field", "total_transactions", { "base-type": "type/Integer" }]]
+          ],
+          "filter": [
+            ["field", "fiscal_year", { "base-type": "type/Integer" }],
+            "=",
+            { "type": "parameter", "target": ["dimension", ["field", "fiscal_year", { "base-type": "type/Integer" }]] }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Active Customers",
+      "display": "scalar",
+      "visualization_settings": {
+        "scalar.color": "#8B5CF6",
+        "scalar.prefix": "",
+        "scalar.suffix": "",
+        "scalar.compact": true
+      },
+      "dataset_query": {
+        "type": "query",
+        "query": {
+          "source-table": "analytics.kpi_snapshots",
+          "aggregation": [
+            ["avg", ["field", "unique_customers", { "base-type": "type/Integer" }]]
+          ],
+          "filter": [
+            ["field", "fiscal_year", { "base-type": "type/Integer" }],
+            "=",
+            { "type": "parameter", "target": ["dimension", ["field", "fiscal_year", { "base-type": "type/Integer" }]] }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Revenue Trend - Last 90 Days",
+      "display": "line",
+      "visualization_settings": {
+        "graph.dimensions": ["date_value"],
+        "graph.metrics": ["total_revenue", "total_profit", "gross_margin_pct"],
+        "graph.series": {
+          "total_revenue": { "type": "bar", "axis": "left", "color": "#2563EB" },
+          "total_profit": { "type": "line", "axis": "left", "color": "#16A34A" },
+          "gross_margin_pct": { "type": "line", "axis": "right", "color": "#F59E0B" }
+        },
+        "axis.left.format": "$#,##0",
+        "axis.right.format": "#,##0.0%"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT d.date_value, k.total_revenue, k.total_profit, k.gross_margin_pct FROM analytics.kpi_snapshots k JOIN dim_date d ON k.date_key = d.date_key WHERE d.date_value >= CURRENT_DATE - INTERVAL '90 days' ORDER BY d.date_value",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "MoM Revenue Growth - Last 12 Months",
+      "display": "bar",
+      "visualization_settings": {
+        "graph.dimensions": ["fiscal_month_label"],
+        "graph.metrics": ["monthly_revenue", "mom_growth_pct"],
+        "graph.series": {
+          "monthly_revenue": { "type": "bar", "color": "#2563EB" },
+          "mom_growth_pct": { "type": "line", "axis": "right", "color": "#16A34A" }
+        },
+        "axis.left.format": "$#,##0",
+        "axis.right.format": "#,##0.0%"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT d.fiscal_year, d.fiscal_month, SUM(k.total_revenue) as monthly_revenue, LAG(SUM(k.total_revenue)) OVER (ORDER BY d.fiscal_year, d.fiscal_month) as prev_month_revenue, ROUND((SUM(k.total_revenue) - LAG(SUM(k.total_revenue)) OVER (ORDER BY d.fiscal_year, d.fiscal_month)) / NULLIF(LAG(SUM(k.total_revenue)) OVER (ORDER BY d.fiscal_year, d.fiscal_month), 0) * 100, 1) as mom_growth_pct, (d.fiscal_year || '-' || LPAD(d.fiscal_month::text, 2, '0')) as fiscal_month_label FROM analytics.kpi_snapshots k JOIN dim_date d ON k.date_key = d.date_key WHERE d.date_value >= CURRENT_DATE - INTERVAL '12 months' GROUP BY d.fiscal_year, d.fiscal_month ORDER BY d.fiscal_year, d.fiscal_month",
+          "template-tags": {}
+        }
+      }
+    },
+    {
+      "name": "Profitability by Category",
+      "display": "bar",
+      "visualization_settings": {
+        "graph.dimensions": ["category"],
+        "graph.metrics": ["revenue", "margin_pct"],
+        "graph.series": {
+          "revenue": { "type": "bar", "color": "#2563EB" },
+          "margin_pct": { "type": "line", "axis": "right", "color": "#16A34A" }
+        },
+        "axis.left.format": "$#,##0",
+        "axis.right.format": "#,##0.0%"
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT p.category, SUM(f.sales_amount) as revenue, SUM(f.profit_amount) as profit, ROUND(SUM(f.profit_amount) / NULLIF(SUM(f.sales_amount), 0) * 100, 1) as margin_pct, SUM(f.quantity) as units_sold FROM fact_sales f JOIN dim_product p ON f.product_key = p.product_key JOIN dim_date d ON f.date_key = d.date_key WHERE d.fiscal_year = {{fiscal_year}} AND d.fiscal_month = {{fiscal_month}} GROUP BY p.category ORDER BY revenue DESC",
+          "template-tags": {
+            "fiscal_year": { "type": "number" },
+            "fiscal_month": { "type": "number" }
+          }
+        }
+      }
+    },
+    {
+      "name": "Top 10 Products by Revenue",
+      "display": "table",
+      "visualization_settings": {
+        "table.show-row-numbers": true,
+        "table.page-size": 10,
+        "table.column-formatting": {
+          "revenue": { "format": "$#,##0", "alignment": "right" },
+          "margin_pct": { "format": "#,##0.0%", "alignment": "right" }
+        }
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT p.product_name, p.category, SUM(f.sales_amount) as revenue, SUM(f.quantity) as units_sold, ROUND(SUM(f.profit_amount) / NULLIF(SUM(f.sales_amount), 0) * 100, 1) as margin_pct FROM fact_sales f JOIN dim_product p ON f.product_key = p.product_key JOIN dim_date d ON f.date_key = d.date_key WHERE d.fiscal_year = {{fiscal_year}} AND d.fiscal_month = {{fiscal_month}} GROUP BY p.product_name, p.category ORDER BY revenue DESC LIMIT 10",
+          "template-tags": {
+            "fiscal_year": { "type": "number" },
+            "fiscal_month": { "type": "number" }
+          }
+        }
+      }
+    },
+    {
+      "name": "Customer Acquisition by Channel",
+      "display": "pie",
+      "visualization_settings": {
+        "graph.dimensions": ["acquisition_channel"],
+        "graph.metrics": ["new_customers", "revenue_from_new"]
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT c.acquisition_channel, COUNT(DISTINCT f.customer_key) as new_customers, SUM(f.sales_amount) as revenue_from_new, ROUND(AVG(f.sales_amount) / NULLIF(COUNT(DISTINCT f.transaction_number), 0), 2) as avg_first_order_value FROM fact_sales f JOIN dim_customer c ON f.customer_key = c.customer_key JOIN dim_date d ON f.date_key = d.date_key WHERE d.fiscal_year = {{fiscal_year}} AND d.fiscal_month = {{fiscal_month}} AND DATE_TRUNC('month', f.order_date) = DATE_TRUNC('month', c.acquisition_date) GROUP BY c.acquisition_channel ORDER BY new_customers DESC",
+          "template-tags": {
+            "fiscal_year": { "type": "number" },
+            "fiscal_month": { "type": "number" }
+          }
+        }
+      }
+    },
+    {
+      "name": "Cohort Retention Heatmap",
+      "display": "table",
+      "visualization_settings": {
+        "table.show-row-numbers": true,
+        "table.pivot": true,
+        "table.column-formatting": {
+          "retention_pct": { "format": "#,##0.0%", "alignment": "right" }
+        }
+      },
+      "dataset_query": {
+        "type": "native",
+        "native": {
+          "query": "SELECT cr.cohort_month, cr.period_number, cr.retention_pct, cr.cohort_size FROM analytics.cohort_analysis cr WHERE cr.cohort_month >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '12 months' AND cr.period_number <= 6 ORDER BY cr.cohort_month, cr.period_number",
+          "template-tags": {}
+        }
+      }
+    }
+  ],
+  "dashboard_cards": [
+    { "card_id": 0, "row": 0, "col": 0, "size_x": 3, "size_y": 2 },
+    { "card_id": 1, "row": 0, "col": 3, "size_x": 3, "size_y": 2 },
+    { "card_id": 2, "row": 0, "col": 6, "size_x": 3, "size_y": 2 },
+    { "card_id": 3, "row": 0, "col": 9, "size_x": 3, "size_y": 2 },
+    { "card_id": 4, "row": 2, "col": 0, "size_x": 12, "size_y": 4 },
+    { "card_id": 5, "row": 6, "col": 0, "size_x": 6, "size_y": 4 },
+    { "card_id": 6, "row": 6, "col": 6, "size_x": 6, "size_y": 4 },
+    { "card_id": 7, "row": 10, "col": 0, "size_x": 12, "size_y": 4 },
+    { "card_id": 8, "row": 14, "col": 0, "size_x": 6, "size_y": 4 },
+    { "card_id": 9, "row": 14, "col": 6, "size_x": 6, "size_y": 4 }
+  ]
+}

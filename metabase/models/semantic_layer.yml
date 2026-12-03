@@ -1,0 +1,775 @@
+# Metabase Semantic Layer Configuration
+# Self-Service Analytics Models for Business Users
+
+version: 1
+
+models:
+  # ============================================================
+  # EXECUTIVE KPI MODEL
+  # ============================================================
+  - name: executive_kpis
+    description: "High-level KPIs for executive dashboard - revenue, profit, transactions, customers"
+    table: analytics.kpi_snapshots
+    dimensions:
+      - name: date
+        field: date_key
+        type: date
+        description: "Date of the KPI snapshot"
+        foreign_key: dim_date.date_key
+      - name: fiscal_year
+        field: fiscal_year
+        type: number
+        description: "Fiscal year"
+      - name: fiscal_month
+        field: fiscal_month
+        type: number
+        description: "Fiscal month (1-12)"
+      - name: fiscal_quarter
+        field: fiscal_quarter
+        type: number
+        description: "Fiscal quarter (1-4)"
+    metrics:
+      - name: total_revenue
+        field: total_revenue
+        type: sum
+        description: "Total revenue for the period"
+        format: currency
+      - name: total_profit
+        field: total_profit
+        type: sum
+        description: "Total profit for the period"
+        format: currency
+      - name: gross_margin_pct
+        field: gross_margin_pct
+        type: average
+        description: "Gross profit margin percentage"
+        format: percent
+      - name: total_transactions
+        field: total_transactions
+        type: sum
+        description: "Total number of transactions"
+        format: number
+      - name: unique_customers
+        field: unique_customers
+        type: average
+        description: "Average unique customers per day"
+        format: number
+    calculated_fields:
+      - name: mom_growth_pct
+        expression: "(total_revenue - lag(total_revenue, 1) over (order by fiscal_year, fiscal_month)) / nullif(lag(total_revenue, 1) over (order by fiscal_year, fiscal_month), 0) * 100"
+        description: "Month-over-month revenue growth percentage"
+        format: percent
+
+  # ============================================================
+  # SALES PERFORMANCE MODEL
+  # ============================================================
+  - name: sales_performance
+    description: "Granular sales data by product, store, region, customer segment, and promotion"
+    table: marts.sales_performance
+    dimensions:
+      - name: fiscal_year
+        field: fiscal_year
+        type: number
+      - name: fiscal_quarter
+        field: fiscal_quarter
+        type: number
+      - name: fiscal_month
+        field: fiscal_month
+        type: number
+      - name: week_of_year
+        field: week_of_year
+        type: number
+      - name: product_name
+        field: product_name
+        type: string
+        foreign_key: dim_product.product_name
+      - name: category
+        field: category
+        type: category
+        foreign_key: dim_product.category
+      - name: subcategory
+        field: subcategory
+        type: category
+        foreign_key: dim_product.subcategory
+      - name: brand
+        field: brand
+        type: category
+        foreign_key: dim_product.brand
+      - name: store_name
+        field: store_name
+        type: string
+        foreign_key: dim_store.store_name
+      - name: region
+        field: region
+        type: category
+        foreign_key: dim_store.region
+      - name: store_type
+        field: store_type
+        type: category
+        foreign_key: dim_store.store_type
+      - name: customer_segment
+        field: customer_segment
+        type: category
+        foreign_key: dim_customer.segment
+      - name: customer_tier
+        field: customer_tier
+        type: category
+        foreign_key: dim_customer.tier
+      - name: promotion_type
+        field: promotion_type
+        type: category
+        foreign_key: dim_promotion.promotion_type
+      - name: promotion_name
+        field: promotion_name
+        type: string
+        foreign_key: dim_promotion.promotion_name
+    metrics:
+      - name: total_sales_amount
+        field: total_sales_amount
+        type: sum
+        description: "Total sales revenue"
+        format: currency
+      - name: total_quantity
+        field: total_quantity
+        type: sum
+        description: "Total units sold"
+        format: number
+      - name: total_discount_amount
+        field: total_discount_amount
+        type: sum
+        description: "Total discount given"
+        format: currency
+      - name: total_profit_amount
+        field: total_profit_amount
+        type: sum
+        description: "Total profit"
+        format: currency
+      - name: overall_profit_margin_pct
+        field: overall_profit_margin_pct
+        type: average
+        description: "Overall profit margin percentage"
+        format: percent
+      - name: avg_transaction_value
+        field: avg_transaction_value
+        type: average
+        description: "Average transaction value"
+        format: currency
+      - name: premium_sales
+        field: premium_sales
+        type: sum
+        description: "Sales from premium segment"
+        format: currency
+      - name: standard_sales
+        field: standard_sales
+        type: sum
+        description: "Sales from standard segment"
+        format: currency
+      - name: basic_sales
+        field: basic_sales
+        type: sum
+        description: "Sales from basic segment"
+        format: currency
+    calculated_fields:
+      - name: revenue_per_store
+        expression: "sum(total_sales_amount) / count(distinct store_name)"
+        description: "Average revenue per store"
+        format: currency
+      - name: revenue_per_sqft
+        expression: "sum(total_sales_amount) / sum(size_sqft)"
+        description: "Revenue per square foot"
+        format: currency
+      - name: promo_revenue_pct
+        expression: "sum(case when promotion_key != 0 then total_sales_amount else 0 end) / sum(total_sales_amount)"
+        description: "Percentage of revenue from promotions"
+        format: percent
+      - name: discount_rate
+        expression: "sum(total_discount_amount) / nullif(sum(total_sales_amount), 0)"
+        description: "Overall discount rate"
+        format: percent
+
+  # ============================================================
+  # CUSTOMER ANALYTICS MODEL
+  # ============================================================
+  - name: customer_analytics
+    description: "Customer lifetime metrics, RFM segmentation, and acquisition analysis"
+    table: marts.customer_analytics
+    dimensions:
+      - name: customer_id
+        field: customer_id
+        type: string
+        description: "Business customer ID"
+      - name: customer_key
+        field: customer_key
+        type: number
+        description: "Surrogate key"
+      - name: first_name
+        field: first_name
+        type: string
+      - name: last_name
+        field: last_name
+        type: string
+      - name: email
+        field: email
+        type: string
+      - name: segment
+        field: segment
+        type: category
+        description: "Customer segment (Premium, Standard, Basic)"
+        foreign_key: dim_customer.segment
+      - name: tier
+        field: tier
+        type: category
+        description: "Customer tier (Platinum, Gold, Silver, Bronze)"
+        foreign_key: dim_customer.tier
+      - name: country
+        field: country
+        type: category
+        foreign_key: dim_customer.country
+      - name: acquisition_channel
+        field: acquisition_channel
+        type: category
+        description: "Channel through which customer was acquired"
+        foreign_key: dim_customer.acquisition_channel
+      - name: acquisition_date
+        field: acquisition_date
+        type: date
+        description: "Date of first purchase"
+      - name: acquisition_year
+        expression: "year(acquisition_date)"
+        type: number
+        description: "Year of acquisition"
+      - name: acquisition_month
+        expression: "month(acquisition_date)"
+        type: number
+        description: "Month of acquisition"
+    metrics:
+      - name: lifetime_transactions
+        field: lifetime_transactions
+        type: sum
+        description: "Total lifetime transactions"
+        format: number
+      - name: lifetime_quantity
+        field: lifetime_quantity
+        type: sum
+        description: "Total lifetime units purchased"
+        format: number
+      - name: lifetime_sales
+        field: lifetime_sales
+        type: sum
+        description: "Total lifetime revenue (LTV)"
+        format: currency
+      - name: lifetime_profit
+        field: lifetime_profit
+        type: sum
+        description: "Total lifetime profit"
+        format: currency
+      - name: avg_order_value
+        field: avg_order_value
+        type: average
+        description: "Average order value"
+        format: currency
+      - name: customer_lifespan_days
+        field: customer_lifespan_days
+        type: average
+        description: "Customer lifespan in days"
+        format: number
+    calculated_fields:
+      - name: ltv_tier
+        expression: "case when lifetime_sales >= 5000 then 'Platinum' when lifetime_sales >= 2000 then 'Gold' when lifetime_sales >= 500 then 'Silver' else 'Bronze' end"
+        description: "LTV-based tier classification"
+        type: category
+      - name: avg_monthly_value
+        expression: "lifetime_sales / nullif(customer_lifespan_days / 30, 0)"
+        description: "Average monthly customer value"
+        format: currency
+
+  # ============================================================
+  # RFM SEGMENTATION MODEL
+  # ============================================================
+  - name: rfm_segmentation
+    description: "RFM (Recency, Frequency, Monetary) customer segmentation"
+    table: analytics.rfm_segmentation
+    dimensions:
+      - name: customer_key
+        field: customer_key
+        type: number
+        foreign_key: marts.customer_analytics.customer_key
+      - name: customer_id
+        field: customer_id
+        type: string
+      - name: rfm_segment
+        field: rfm_segment
+        type: category
+        description: "RFM segment: Champions, Loyal Customers, Potential Loyalists, New Customers, At Risk, Lost"
+        categories:
+          - Champions
+          - Loyal Customers
+          - Potential Loyalists
+          - New Customers
+          - At Risk
+          - Lost
+      - name: r_score
+        field: r_score
+        type: number
+        description: "Recency score (1-5, higher = more recent)"
+      - name: f_score
+        field: f_score
+        type: number
+        description: "Frequency score (1-5, higher = more frequent)"
+      - name: m_score
+        field: m_score
+        type: number
+        description: "Monetary score (1-5, higher = higher spend)"
+      - name: rfm_score
+        field: rfm_score
+        type: number
+        description: "Combined RFM score (3-15)"
+      - name: acquisition_channel
+        field: acquisition_channel
+        type: category
+    metrics:
+      - name: recency_days
+        field: recency_days
+        type: average
+        description: "Days since last purchase"
+        format: number
+      - name: frequency
+        field: frequency
+        type: average
+        description: "Total transaction count"
+        format: number
+      - name: monetary
+        field: monetary
+        type: average
+        description: "Total lifetime spend"
+        format: currency
+      - name: avg_order_value
+        field: avg_order_value
+        type: average
+        description: "Average order value"
+        format: currency
+      - name: lifetime_profit
+        field: lifetime_profit
+        type: average
+        description: "Lifetime profit"
+        format: currency
+      - name: last_purchase_date
+        field: last_purchase_date
+        type: date
+        description: "Date of most recent purchase"
+
+  # ============================================================
+  # COHORT ANALYSIS MODEL
+  # ============================================================
+  - name: cohort_analysis
+    description: "Cohort retention and revenue analysis by acquisition month"
+    table: analytics.cohort_analysis
+    dimensions:
+      - name: cohort_month
+        field: cohort_month
+        type: date
+        description: "Acquisition cohort month (first day of month)"
+      - name: period_number
+        field: period_number
+        type: number
+        description: "Periods since acquisition (0 = acquisition month)"
+    metrics:
+      - name: cohort_size
+        field: cohort_size
+        type: sum
+        description: "Number of customers in cohort"
+        format: number
+      - name: active_customers
+        field: active_customers
+        type: sum
+        description: "Active customers in this period"
+        format: number
+      - name: retention_pct
+        field: retention_pct
+        type: average
+        description: "Retention rate for this period"
+        format: percent
+      - name: revenue
+        field: revenue
+        type: sum
+        description: "Revenue in this period"
+        format: currency
+      - name: avg_revenue_per_user
+        field: avg_revenue_per_user
+        type: average
+        description: "Average revenue per user in period"
+        format: currency
+      - name: avg_transactions_per_user
+        field: avg_transactions_per_user
+        type: average
+        description: "Average transactions per user in period"
+        format: number
+
+  # ============================================================
+  # INVENTORY MODEL
+  # ============================================================
+  - name: inventory_health
+    description: "Inventory levels, turnover, stockout risk, and reorder optimization"
+    table: marts.inventory_mart
+    dimensions:
+      - name: snapshot_date
+        field: snapshot_date
+        type: date
+        description: "Inventory snapshot date"
+      - name: product_name
+        field: product_name
+        type: string
+        foreign_key: dim_product.product_name
+      - name: category
+        field: category
+        type: category
+        foreign_key: dim_product.category
+      - name: subcategory
+        field: subcategory
+        type: category
+        foreign_key: dim_product.subcategory
+      - name: brand
+        field: brand
+        type: category
+        foreign_key: dim_product.brand
+      - name: store_name
+        field: store_name
+        type: string
+        foreign_key: dim_store.store_name
+      - name: region
+        field: region
+        type: category
+        foreign_key: dim_store.region
+      - name: store_type
+        field: store_type
+        type: category
+        foreign_key: dim_store.store_type
+      - name: stock_status
+        field: stock_status
+        type: category
+        description: "Current stock status"
+        categories:
+          - OUT_OF_STOCK
+          - REORDER_NEEDED
+          - LOW_STOCK
+          - IN_STOCK
+      - name: supplier_name
+        field: supplier_name
+        type: string
+        description: "Supplier name (if available)"
+    metrics:
+      - name: quantity_on_hand
+        field: quantity_on_hand
+        type: sum
+        description: "Total quantity on hand"
+        format: number
+      - name: quantity_available
+        field: quantity_available
+        type: sum
+        description: "Available quantity (on hand - reserved)"
+        format: number
+      - name: inventory_value_cost
+        field: inventory_value_cost
+        type: sum
+        description: "Inventory value at cost"
+        format: currency
+      - name: inventory_value_retail
+        field: inventory_value_retail
+        type: sum
+        description: "Inventory value at retail"
+        format: currency
+      - name: days_of_supply
+        field: days_of_supply
+        type: average
+        description: "Days of supply based on sales velocity"
+        format: number
+      - name: inventory_turnover
+        field: inventory_turnover
+        type: average
+        description: "Annual inventory turnover rate"
+        format: number
+      - name: avg_daily_sales
+        field: avg_daily_sales
+        type: average
+        description: "Average daily sales (velocity)"
+        format: number
+      - name: reorder_point
+        field: reorder_point
+        type: average
+        description: "Reorder point quantity"
+        format: number
+      - name: reorder_quantity
+        field: reorder_quantity
+        type: average
+        description: "Standard reorder quantity"
+        format: number
+      - name: unit_cost
+        field: unit_cost
+        type: average
+        description: "Unit cost"
+        format: currency
+      - name: unit_price
+        field: unit_price
+        type: average
+        description: "Unit retail price"
+        format: currency
+    calculated_fields:
+      - name: dos_bucket
+        expression: "case when days_of_supply is null then 'No Velocity' when days_of_supply <= 7 then '0-7 Critical' when days_of_supply <= 14 then '8-14 Low' when days_of_supply <= 30 then '15-30 Healthy' when days_of_supply <= 60 then '31-60 Comfortable' when days_of_supply <= 90 then '61-90 High' else '90+ Overstock' end"
+        description: "Days of supply bucket"
+        type: category
+      - name: priority_score
+        expression: "case stock_status when 'OUT_OF_STOCK' then 100 when 'REORDER_NEEDED' then 75 when 'LOW_STOCK' then 50 else 25 end + case when days_of_supply <= 3 then 25 when days_of_supply <= 7 then 15 when days_of_supply <= 14 then 5 else 0 end"
+        description: "Reorder priority score (higher = more urgent)"
+        type: number
+      - name: dead_stock_flag
+        expression: "case when days_of_supply > 180 or inventory_turnover < 0.5 or days_of_supply is null then 1 else 0 end"
+        description: "Dead stock indicator"
+        type: boolean
+      - name: suggested_order_qty
+        expression: "case when avg_daily_sales > 0 then greatest(reorder_quantity, ceil(avg_daily_sales * 30)) else reorder_quantity end"
+        description: "Suggested order quantity based on velocity"
+        format: number
+      - name: markdown_50_recovery
+        expression: "inventory_value_retail * 0.5"
+        description: "Potential recovery at 50% markdown"
+        format: currency
+      - name: markdown_70_recovery
+        expression: "inventory_value_retail * 0.3"
+        description: "Potential recovery at 70% markdown"
+        format: currency
+
+  # ============================================================
+  # SALES FORECAST MODEL
+  # ============================================================
+  - name: sales_forecast
+    description: "Sales forecasts with confidence intervals"
+    table: analytics.forecast_sales
+    dimensions:
+      - name: forecast_date
+        field: forecast_date
+        type: date
+      - name: product_name
+        field: product_name
+        type: string
+        foreign_key: dim_product.product_name
+      - name: category
+        field: category
+        type: category
+        foreign_key: dim_product.category
+      - name: store_name
+        field: store_name
+        type: string
+        foreign_key: dim_store.store_name
+      - name: region
+        field: region
+        type: category
+        foreign_key: dim_store.region
+      - name: model_name
+        field: model_name
+        type: string
+        description: "Forecasting model used"
+    metrics:
+      - name: predicted_sales
+        field: predicted_sales
+        type: sum
+        description: "Predicted sales amount"
+        format: currency
+      - name: lower_bound
+        field: lower_bound
+        type: sum
+        description: "Lower confidence bound (5th percentile)"
+        format: currency
+      - name: upper_bound
+        field: upper_bound
+        type: sum
+        description: "Upper confidence bound (95th percentile)"
+        format: currency
+      - name: mape
+        field: mape
+        type: average
+        description: "Mean Absolute Percentage Error"
+        format: percent
+
+# ============================================================
+# ROW-LEVEL SECURITY (RLS) CONFIGURATION
+# ============================================================
+permissions:
+  - group: executives
+    description: "C-suite and VP level - full access"
+    models:
+      - executive_kpis
+      - sales_performance
+      - customer_analytics
+      - rfm_segmentation
+      - cohort_analysis
+      - inventory_health
+      - sales_forecast
+    filters: []
+
+  - group: sales_managers
+    description: "Sales managers - regional access"
+    models:
+      - sales_performance
+      - executive_kpis
+      - customer_analytics
+    filters:
+      - model: sales_performance
+        field: region
+        operator: in
+        value: "{{user.attributes.region}}"
+      - model: customer_analytics
+        field: region
+        operator: in
+        value: "{{user.attributes.region}}"
+
+  - group: marketing
+    description: "Marketing team - customer insights"
+    models:
+      - customer_analytics
+      - rfm_segmentation
+      - cohort_analysis
+      - sales_performance
+    filters:
+      - model: customer_analytics
+        field: acquisition_channel
+        operator: in
+        value: "{{user.attributes.channel}}"
+
+  - group: operations
+    description: "Operations/Supply Chain - inventory access"
+    models:
+      - inventory_health
+      - sales_performance
+    filters:
+      - model: inventory_health
+        field: region
+        operator: in
+        value: "{{user.attributes.region}}"
+
+  - group: analysts
+    description: "Data analysts - full access with all models"
+    models:
+      - executive_kpis
+      - sales_performance
+      - customer_analytics
+      - rfm_segmentation
+      - cohort_analysis
+      - inventory_health
+      - sales_forecast
+    filters: []
+
+# ============================================================
+# DASHBOARD SUBSCRIPTIONS
+# ============================================================
+subscriptions:
+  - dashboard: executive_kpi_dashboard
+    schedule: "0 7 * * *"  # Daily 7:00 AM
+    timezone: "America/New_York"
+    recipients:
+      - group: executives
+    format: pdf
+    parameters:
+      fiscal_year: "{{current_fiscal_year}}"
+      fiscal_month: "{{current_fiscal_month}}"
+
+  - dashboard: sales_performance_dashboard
+    schedule: "30 7 * * *"  # Daily 7:30 AM
+    timezone: "America/New_York"
+    recipients:
+      - group: sales_managers
+    format: pdf
+    parameters:
+      fiscal_year: "{{current_fiscal_year}}"
+      fiscal_month: "{{current_fiscal_month}}"
+
+  - dashboard: customer_analytics_dashboard
+    schedule: "0 8 * * 1"  # Weekly Monday 8:00 AM
+    timezone: "America/New_York"
+    recipients:
+      - group: marketing
+    format: pdf
+    parameters:
+      cohort_months: 12
+
+  - dashboard: inventory_dashboard
+    schedule: "30 6 * * *"  # Daily 6:30 AM
+    timezone: "America/New_York"
+    recipients:
+      - group: operations
+    format: pdf
+    parameters:
+      velocity_window: 30
+
+# ============================================================
+# ALERTING RULES
+# ============================================================
+alerts:
+  - name: "Revenue Drop Alert"
+    model: executive_kpis
+    metric: mom_growth_pct
+    condition: "< -10"
+    frequency: daily
+    time: "09:00"
+    recipients:
+      - group: executives
+    channel: slack
+    message: "⚠️ Revenue MoM growth dropped below -10%"
+
+  - name: "Margin Alert"
+    model: executive_kpis
+    metric: gross_margin_pct
+    condition: "< 25"
+    frequency: daily
+    time: "09:00"
+    recipients:
+      - group: executives
+    channel: slack
+    message: "⚠️ Gross margin below 25%"
+
+  - name: "Stockout Alert"
+    model: inventory_health
+    metric: quantity_available
+    condition: "= 0"
+    frequency: realtime
+    recipients:
+      - group: operations
+    channel: slack
+    message: "🔴 Stockout detected: {{product_name}} at {{store_name}}"
+
+  - name: "Reorder Urgent"
+    model: inventory_health
+    metric: priority_score
+    condition: "> 75"
+    frequency: daily
+    time: "08:00"
+    recipients:
+      - group: operations
+    channel: email
+    message: "📦 {{count}} SKUs need urgent reorder"
+
+  - name: "Churn Spike"
+    model: rfm_segmentation
+    metric: at_risk_lost_pct
+    condition: "> 30"
+    frequency: daily
+    time: "09:00"
+    recipients:
+      - group: marketing
+    channel: slack
+    message: "📉 At Risk + Lost customers exceed 30% of base"
+
+  - name: "Retention Drop"
+    model: cohort_analysis
+    metric: retention_pct
+    condition: "< 25"
+    filter:
+      field: period_number
+      operator: "="
+      value: 1
+    frequency: weekly
+    day: Monday
+    recipients:
+      - group: marketing
+    channel: email
+    message: "📊 Month 1 retention below 25% for latest cohort"
