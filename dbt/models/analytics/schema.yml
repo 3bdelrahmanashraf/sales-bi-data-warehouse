@@ -9,9 +9,8 @@ models:
         tests:
           - not_null
           - relationships:
-              arguments:
-                to: ref('dim_date')
-                field: date_key
+              to: ref('dim_date')
+              field: date_key
       - name: total_revenue
         description: "Total revenue for the period"
         tests:
@@ -100,9 +99,8 @@ models:
           - unique
           - not_null
           - relationships:
-              arguments:
-                to: ref('dim_customer')
-                field: customer_id
+              to: ref('dim_customer')
+              field: customer_id
       - name: rfm_score
         description: "Combined RFM score (111-555)"
         tests:

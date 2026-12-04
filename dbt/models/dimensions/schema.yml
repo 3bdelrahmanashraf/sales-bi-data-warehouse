@@ -15,9 +15,8 @@ models:
           - unique
           - not_null
           - relationships:
-              arguments:
-                to: ref('stg_crm_customers')
-                field: customer_id
+              to: ref('stg_crm_customers')
+              field: customer_id
       - name: is_current
         description: "Current record flag"
         tests:
@@ -51,9 +50,8 @@ models:
           - unique
           - not_null
           - relationships:
-              arguments:
-                to: ref('stg_erp_products')
-                field: product_id
+              to: ref('stg_erp_products')
+              field: product_id
       - name: is_current
         tests:
           - not_null
@@ -73,9 +71,8 @@ models:
           - unique
           - not_null
           - relationships:
-              arguments:
-                to: ref('stg_erp_stores')
-                field: store_id
+              to: ref('stg_erp_stores')
+              field: store_id
       - name: is_current
         tests:
           - not_null
